@@ -89,16 +89,6 @@ export function Seg<T extends string | number>({ value, options, onChange, small
   );
 }
 
-export function Stepper({ value, onChange, min = 0, max = 20 }: { value: number; onChange: (v: number) => void; min?: number; max?: number }) {
-  return (
-    <span className="stepper">
-      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} aria-label="Meno">−</button>
-      <span>{value}</span>
-      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} aria-label="Più">+</button>
-    </span>
-  );
-}
-
 export function ColorInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <label className="color-swatch" style={{ background: value }} title="Cambia colore">

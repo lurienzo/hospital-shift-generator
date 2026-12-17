@@ -22,6 +22,13 @@ describe('import richieste', () => {
     expect(matchDoctor('Neri', doctors)).toBeNull();
   });
 
+  it('distingue gli omonimi dal titolo, e se il nome è ambiguo non sceglie', () => {
+    const rossi = [makeDoctor('Dott. Rossi', '#000', '2026-01'), makeDoctor('Dott.ssa Rossi', '#000', '2026-01')];
+    expect(matchDoctor('Dott.ssa  ROSSI', rossi)).toBe(rossi[1]);
+    expect(matchDoctor('Dott. Rossi', rossi)).toBe(rossi[0]);
+    expect(matchDoctor('Rossi', rossi)).toBeNull();
+  });
+
   it('legge una griglia incollata da Excel', () => {
     const header = ['Medico', ...Array.from({ length: 30 }, (_, i) => String(i + 1))].join('\t');
     const weekdays = ['', 'Dom', 'Lun', 'Mar'].join('\t');

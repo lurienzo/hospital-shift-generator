@@ -55,12 +55,15 @@ function read<T>(key: string): T | null {
   }
 }
 
-function write(key: string, value: unknown) {
+/** Salva; false se il browser non accetta la scrittura. */
+function write(key: string, value: unknown): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch (error) {
     console.error('Salvataggio non riuscito', error);
     notifyError('Salvataggio non riuscito: lo spazio del browser potrebbe essere esaurito. Esporta un backup.');
+    return false;
   }
 }
 
@@ -82,7 +85,7 @@ function loadMonths(serviceId: string): Record<string, MonthData> {
   for (const k of storageKeys()) {
     if (!k.startsWith(prefix)) continue;
     const data = read<MonthData>(k);
-    if (data) months[k.slice(prefix.length)] = { ...emptyMonth(), ...data };
+    if (data) months[k.slice(prefix.length)] = { ...emptyMonth(), ...data, ...(data.config && { config: normalizeConfig(data.config) }) };
   }
   return months;
 }
@@ -116,10 +119,11 @@ function initialUi(): UiState {
   };
 }
 
-function load(): AppState {
+/** `keepId`: servizio da tenere aperto, se esiste ancora. */
+function load(keepId?: string | null): AppState {
   const saved = read<{ services: ServiceMeta[]; activeId: string | null }>(SERVICES_KEY);
   const services = saved?.services ?? [];
-  const activeId = saved?.activeId && services.some(s => s.id === saved.activeId) ? saved.activeId : services[0]?.id ?? null;
+  const activeId = [keepId, saved?.activeId].find(id => id && services.some(s => s.id === id)) ?? services[0]?.id ?? null;
   const rawConfig = activeId ? read<ServiceConfig>(configKey(activeId)) : null;
   return {
     services,
@@ -141,6 +145,13 @@ function set(next: AppState) {
   state = next;
   emit();
 }
+
+// Un'altra scheda ha salvato: si rileggono i dati, altrimenti il prossimo
+// salvataggio da qui cancellerebbe le sue modifiche. Pagina e servizio restano.
+window.addEventListener('storage', e => {
+  if (e.key !== null && (!e.key.startsWith(PREFIX) || e.key === UI_KEY)) return;
+  set({ ...load(state.activeId), ui: state.ui });
+});
 
 export function getState(): AppState {
   return state;
@@ -195,8 +206,8 @@ export function setOpenVersion(key: string, versionId: string) {
 
 // --- Servizi ----------------------------------------------------------------
 
-function saveServices(services: ServiceMeta[], activeId: string | null) {
-  write(SERVICES_KEY, { services, activeId });
+function saveServices(services: ServiceMeta[], activeId: string | null): boolean {
+  return write(SERVICES_KEY, { services, activeId });
 }
 
 export function createService(name: string, kind: ServiceKind, copyFrom?: string): string {
@@ -250,9 +261,21 @@ export function deleteService(id: string) {
 
 export function updateConfig(fn: (c: ServiceConfig) => ServiceConfig) {
   if (!state.activeId || !state.config) return;
-  const config = fn(state.config);
+  const before = state.config;
+  const config = fn(before);
+  if (config === before) return;
+  // I mesi gia passati tengono la configurazione che avevano: medici andati
+  // via, fasce tolte o orari nuovi non devono riscrivere i calendari fatti.
+  const now = new Date();
+  const thisMonth = monthKey(now.getFullYear(), now.getMonth() + 1);
+  const months = { ...state.months };
+  for (const [key, m] of Object.entries(months)) {
+    if (key >= thisMonth || m.config || m.versions.length === 0) continue;
+    months[key] = { ...m, config: before };
+    write(monthPrefix(state.activeId) + key, months[key]);
+  }
   write(configKey(state.activeId), config);
-  set({ ...state, config });
+  set({ ...state, config, months });
 }
 
 export function updateMonth(key: string, fn: (m: MonthData) => MonthData) {
@@ -260,10 +283,6 @@ export function updateMonth(key: string, fn: (m: MonthData) => MonthData) {
   const data = fn(state.months[key] ?? emptyMonth());
   write(monthPrefix(state.activeId) + key, data);
   set({ ...state, months: { ...state.months, [key]: data } });
-}
-
-export function currentMonthKey(): string {
-  return monthKey(state.ui.year, state.ui.month);
 }
 
 // --- Backup -----------------------------------------------------------------
@@ -282,7 +301,7 @@ export function exportBackup(): Backup {
     exportedAt: new Date().toISOString(),
     services: state.services.map(meta => ({
       meta,
-      config: meta.id === state.activeId && state.config ? state.config : read<ServiceConfig>(configKey(meta.id)) ?? templateConfig('custom'),
+      config: meta.id === state.activeId && state.config ? state.config : normalizeConfig(read<ServiceConfig>(configKey(meta.id)) ?? templateConfig('custom')),
       months: meta.id === state.activeId ? state.months : loadMonths(meta.id),
     })),
   };
@@ -291,17 +310,27 @@ export function exportBackup(): Backup {
 /** Importa un backup aggiungendo i servizi (con nuovi id, per non sovrascrivere nulla). */
 export function importBackup(backup: Backup): number {
   if (backup?.app !== 'turni-ospedale' || !Array.isArray(backup.services)) throw new Error('File di backup non riconosciuto');
+  // Tutto il file si controlla prima di scrivere qualsiasi cosa.
+  const valid = backup.services.every(s => typeof s?.meta?.name === 'string'
+    && Array.isArray(s.config?.shiftTypes) && Array.isArray(s.config.areas) && Array.isArray(s.config.doctors));
+  if (!valid) throw new Error('Il file di backup è incompleto o rovinato: non ho importato nulla');
   const services = [...state.services];
+  const written: string[] = [];
+  const save = (key: string, value: unknown) => { written.push(key); return write(key, value); };
+  let ok = true;
   for (const s of backup.services) {
     const id = uid('s');
     const names = new Set(services.map(x => x.name));
     const name = names.has(s.meta.name) ? `${s.meta.name} (importato)` : s.meta.name;
     services.push({ ...s.meta, id, name });
-    write(configKey(id), s.config);
-    for (const [k, m] of Object.entries(s.months ?? {})) write(monthPrefix(id) + k, m);
+    ok &&= save(configKey(id), s.config);
+    for (const [k, m] of Object.entries(s.months ?? {})) ok &&= save(monthPrefix(id) + k, m);
   }
   const activeId = state.activeId ?? services[0]?.id ?? null;
-  saveServices(services, activeId);
+  if (!ok || !saveServices(services, activeId)) {
+    written.forEach(remove);
+    throw new Error('Spazio del browser insufficiente: il backup non è stato importato');
+  }
   set({
     ...state,
     services,
@@ -310,10 +339,4 @@ export function importBackup(backup: Backup): number {
     months: activeId ? loadMonths(activeId) : {},
   });
   return backup.services.length;
-}
-
-/** Solo per i test. */
-export function resetStoreForTests() {
-  state = load();
-  emit();
 }

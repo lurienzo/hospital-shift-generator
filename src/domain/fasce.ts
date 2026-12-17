@@ -82,7 +82,7 @@ export function addExistingFascia(c: ServiceConfig, areaId: string, shiftId: str
   if (!shift) return c;
   const model = c.areas.find(a => a.id !== areaId && DAY_KEYS.some(k => (a.coverage[k]?.[shiftId]?.count ?? 0) > 0));
   const days = defaultDays(shift);
-  return mapArea({ ...c, shiftTypes: c.shiftTypes.map(s => (s.id === shiftId && s.areaId ? { ...s, areaId: null } : s)) }, areaId, a => {
+  return mapArea(c, areaId, a => {
     const coverage = { ...a.coverage };
     for (const k of DAY_KEYS) {
       const cell: CoverageCell = model ? model.coverage[k]?.[shiftId] ?? { count: 0, critical: false } : { count: days.includes(k) ? 1 : 0, critical: false };
@@ -94,7 +94,7 @@ export function addExistingFascia(c: ServiceConfig, areaId: string, shiftId: str
 
 /** Crea una fascia nuova e la mette nell'area. */
 export function addNewFascia(c: ServiceConfig, areaId: string, preset: Omit<ShiftType, 'id'>): ServiceConfig {
-  const shift = makeShift({ ...preset, code: freeCode(c, preset.code), areaId: null });
+  const shift = makeShift({ ...preset, code: freeCode(c, preset.code) });
   return addExistingFascia({ ...c, shiftTypes: [...c.shiftTypes, shift] }, areaId, shift.id);
 }
 
@@ -106,7 +106,7 @@ export function splitFascia(c: ServiceConfig, areaId: string, shiftId: string): 
   const shift = c.shiftTypes.find(s => s.id === shiftId);
   const area = c.areas.find(a => a.id === areaId);
   if (!shift || !area || areasUsing(c, shiftId).length < 2) return c;
-  const copy: ShiftType = { ...shift, id: uid('t'), name: `${shift.name} (${area.name})`, code: freeCode(c, shift.code), areaId: null };
+  const copy: ShiftType = { ...shift, id: uid('t'), name: `${shift.name} (${area.name})`, code: freeCode(c, shift.code) };
   const i = c.shiftTypes.findIndex(s => s.id === shiftId);
   const shiftTypes = [...c.shiftTypes.slice(0, i + 1), copy, ...c.shiftTypes.slice(i + 1)];
   return mapArea({ ...c, shiftTypes }, areaId, a => ({

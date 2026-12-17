@@ -34,8 +34,12 @@ export function normalizeName(name: string): string {
 export function matchDoctor(name: string, doctors: Doctor[]): Doctor | null {
   const n = normalizeName(name);
   if (!n) return null;
-  const exact = doctors.find(d => normalizeName(d.name) === n);
-  if (exact) return exact;
+  // Prima il nome scritto uguale, titolo compreso: distingue "Dott. Rossi" da
+  // "Dott.ssa Rossi". Fra omonimi non si sceglie: meglio "non riconosciuto".
+  const plain = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+  for (const same of [doctors.filter(d => plain(d.name) === plain(name)), doctors.filter(d => normalizeName(d.name) === n)]) {
+    if (same.length > 0) return same.length === 1 ? same[0] : null;
+  }
   // "Rossi Mario" contro "Rossi", o viceversa: accetta solo se univoco.
   const partial = doctors.filter(d => {
     const dn = normalizeName(d.name);

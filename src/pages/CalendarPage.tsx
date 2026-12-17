@@ -4,7 +4,7 @@ import { nightCapacity } from '../domain/capacity';
 import { exportSchedule } from '../io/excel';
 import { runGenerator } from '../io/runGenerator';
 import {
-  addVersion, deleteVersion, duplicateVersion, renameVersion, restoreAllIssues, setActiveVersion, setIssueIgnored, updateVersion, useMonthView, type MonthView,
+  addVersion, deleteVersion, dropMonthConfig, duplicateVersion, renameVersion, restoreAllIssues, setActiveVersion, setIssueIgnored, updateVersion, useMonthView, type MonthView,
 } from '../store/month';
 import { notify, setOpenVersion, setUi, useStore, type Page } from '../store/store';
 import { IconCheck, IconChevronDown, IconCopy, IconDownload, IconPrinter, IconRefresh, IconSparkle, IconStar, IconTrash } from '../ui/icons';
@@ -18,7 +18,8 @@ import { PrintSheet } from './calendar/PrintSheet';
 
 export function CalendarPage() {
   const view = useMonthView();
-  const config = useStore(s => s.config)!;
+  const currentConfig = useStore(s => s.config)!;
+  const config = view.ctx?.config ?? currentConfig;
   const calendarView = useStore(s => s.ui.calendarView);
   const layout = useStore(s => s.ui.calendarLayout);
   const showOff = useStore(s => s.ui.showOffCols);
@@ -98,6 +99,12 @@ export function CalendarPage() {
         )}
       </Topbar>
       <div className="content">
+        {view.data.config && (
+          <div className="row wrap no-print">
+            <span className="hint grow">Mese passato: medici, fasce e regole sono quelli di allora, le modifiche fatte dopo qui non valgono.</span>
+            <button className="btn sm ghost" title="Rilegge questo mese con medici, fasce e regole attuali" onClick={() => dropMonthConfig(view.key)}>Usa quelli di oggi</button>
+          </div>
+        )}
         {ready && <CapacityNotice view={view} />}
         {!ready ? <Onboarding /> : !view.version ? (
           <div className="card empty">
@@ -272,7 +279,8 @@ function Summary({ view }: { view: MonthView }) {
   if (!a || !view.ctx) return null;
   const total = a.counts.slots;
   const missing = a.counts.uncovered + a.counts.uncoveredCritical;
-  const desReq = Object.values(view.ctx.requests).reduce((s, r) => s + Object.values(r).filter(c => c === 'D').length, 0);
+  const { requests, doctors } = view.ctx;
+  const desReq = doctors.reduce((s, d) => s + Object.values(requests[d.id] ?? {}).filter(c => c === 'D').length, 0);
   const desViol = countDays(a.issues, 'desiderata');
   const errors = a.issues.filter(i => i.severity === 'error' && i.kind !== 'uncovered-critical').length;
   const scroll = () => document.getElementById('issues')?.scrollIntoView({ behavior: 'smooth' });

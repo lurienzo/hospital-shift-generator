@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDays, formatDay, parseIso, toIso, WEEKDAY_LETTER, WEEKDAY_SHORT, weekdayOf } from '../domain/dates';
-import { REQUEST_CODES, REQUEST_INFO, type Doctor, type MonthData, type RequestCode } from '../domain/types';
+import { REQUEST_CODES, REQUEST_INFO, type Doctor, type RequestCode } from '../domain/types';
 import { downloadRequestsTemplate, readRequestsFile, type RequestsLayout } from '../io/excel';
 import { parseDelimited, parseRequestGrid, type GridImport } from '../io/requestsGrid';
 import { useMonthView } from '../store/month';
@@ -53,7 +53,7 @@ export function RequestsPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
       const b = BRUSH_KEYS[e.key.toLowerCase()];
       if (b) setBrush(b);
     };
@@ -273,7 +273,7 @@ export function RequestsPage() {
         </Popover>
       )}
 
-      {rangeOpen && <RangeDialog data={data} doctors={doctors} dates={dates} onClose={() => setRangeOpen(false)} onApply={(docId, from, to, code) => { paint(docId, from, to, code); setRangeOpen(false); notify('Periodo inserito'); }} />}
+      {rangeOpen && <RangeDialog doctors={doctors} dates={dates} onClose={() => setRangeOpen(false)} onApply={(docId, from, to, code) => { paint(docId, from, to, code); setRangeOpen(false); notify('Periodo inserito'); }} />}
 
       {paste !== null && (
         <Modal wide title="Incolla da Excel" subtitle="Copia in Excel la tabella con i giorni (1, 2, 3…) e i nomi dei medici, in un verso o nell’altro: giorni nella prima riga e medici nella prima colonna, o il contrario. Poi incollala qui."
@@ -329,7 +329,7 @@ export function RequestsPage() {
 }
 
 function RangeDialog({ doctors, dates, onClose, onApply }: {
-  data: MonthData; doctors: { id: string; name: string }[]; dates: string[];
+  doctors: { id: string; name: string }[]; dates: string[];
   onClose: () => void; onApply: (docId: string, from: string, to: string, code: Brush) => void;
 }) {
   const [docId, setDocId] = useState(doctors[0]?.id ?? '');

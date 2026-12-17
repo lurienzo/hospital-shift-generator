@@ -126,6 +126,11 @@ ignorato resta un riposo saltato).
 **Versioni.** Ogni mese può avere più proposte. Una è **definitiva** (★):
 alimenta le statistiche e l'equità dei mesi successivi.
 
+**Mesi passati.** Quando si cambiano medici, fasce o regole, i mesi già passati
+conservano la configurazione che avevano: calendari, statistiche ed equità non
+cambiano. Dal calendario del mese, *Usa quelli di oggi* li rilegge con la
+configurazione attuale.
+
 ## Il generatore
 
 Le regole stanno in un solo punto (`src/domain/analysis.ts`): una funzione che
@@ -180,10 +185,12 @@ quella che la segue nell'ordine (Lunga → Notte, SEI Lunga → SEI notte), e la
 ricerca locale sposta e scambia catene intere. Con la rotazione **vincolante**
 una catena spezzata è un errore; lo smonto è comunque vincolante; il riposo è
 l'unica cosa sacrificabile e, se salta, si conta come riposo saltato. Come
-**preferenza** la catena spezzata è un avviso.
+**preferenza** la catena spezzata è un avviso. Chi non fa uno dei turni dello
+schema (es. niente notti) lavora fuori rotazione.
 
 **Ore settimanali.** Forbice min–max (es. 36–42), con la scelta fra "si può
-superare e recuperare" (conta il totale del mese) e "non si supera mai".
+superare e recuperare" (conta il totale del mese) e "non si supera mai". Una
+settimana a cavallo di due mesi ha il massimo intero: la ricontrolla il mese dopo.
 
 ## Accesso
 

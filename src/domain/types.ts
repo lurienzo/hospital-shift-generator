@@ -37,11 +37,6 @@ export interface ShiftType {
    */
   block: { startWeekday: number } | null;
   /**
-   * Turno proprio di un'area (es. una sala che lavora 09-17): compare solo
-   * nella copertura di quell'area. Assente o null = vale per tutte.
-   */
-  areaId?: string | null;
-  /**
    * Turno opzionale: se resta vuoto non e un problema. Il generatore lo copre
    * solo se a qualcuno conviene (es. chi e sotto carico), e non entra nelle
    * quote di equita.
@@ -211,6 +206,11 @@ export interface MonthData {
   removedHolidays: string[];
   /** Turni aggiunti, rimossi o resi opzionali per singolo giorno. */
   overrides?: Record<string, SlotOverride>;
+  /**
+   * Configurazione con cui leggere il mese. Si conserva nei mesi gia passati
+   * quando quella del servizio cambia; assente = quella attuale.
+   */
+  config?: ServiceConfig;
   versions: Version[];
   /** Versione definitiva: alimenta statistiche ed equita dei mesi seguenti. */
   activeVersionId: string | null;

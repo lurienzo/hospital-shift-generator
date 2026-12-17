@@ -44,7 +44,7 @@ export function useMonthView(): MonthView {
   const ctx = useMemo(
     () => (config ? buildContext({ config, year, month, months }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [config, year, month, data.requests, data.extraHolidays, data.removedHolidays, data.overrides, historySignature(months, key)],
+    [config, year, month, data.requests, data.extraHolidays, data.removedHolidays, data.overrides, data.config, historySignature(months, key)],
   );
   const version = pickVersion(data, openId);
   const rawAnalysis = useMemo(
@@ -133,6 +133,11 @@ export function duplicateVersion(key: string, versionId: string) {
   const v = m?.versions.find(x => x.id === versionId);
   if (!v) return;
   addVersion(key, v.assignments.map(a => ({ ...a, id: uid('x') })), `${v.name} (copia)`);
+}
+
+/** Il mese torna a leggersi con medici, fasce e regole di oggi. */
+export function dropMonthConfig(key: string) {
+  updateMonth(key, m => ({ ...m, config: undefined }));
 }
 
 /** Garantisce una versione su cui lavorare a mano; la crea vuota se manca. */

@@ -68,7 +68,7 @@ export function DoctorsPage() {
   const [clearNode, confirmClear] = useConfirm();
   const clearAll = () => confirmClear({
     title: `Eliminare tutti i ${config.doctors.length} medici?`,
-    message: 'L’elenco si svuota, con le esclusioni e le regole di ciascuno. I calendari già salvati li segnaleranno come medici eliminati. Non si può annullare.',
+    message: 'L’elenco si svuota, con le esclusioni e le regole di ciascuno. I calendari dal mese in corso in poi li segnaleranno come medici eliminati. Non si può annullare.',
     confirmLabel: 'Svuota elenco', danger: true,
     onConfirm: () => { updateConfig(c => ({ ...c, doctors: [] })); notify('Elenco dei medici svuotato'); },
   });
@@ -161,7 +161,7 @@ function DoctorEditor({ doctor: d, config, onClose }: { doctor: Doctor; config: 
       footer={<>
         <button className="btn danger" onClick={() => confirm({
           title: `Eliminare ${d.name}?`,
-          message: 'I calendari già salvati lo segnaleranno come medico eliminato. Se ha solo smesso di lavorare nel servizio, meglio renderlo non attivo: resta nello storico.',
+          message: 'I calendari dal mese in corso in poi lo segnaleranno come medico eliminato. Se ha solo smesso di lavorare nel servizio, meglio renderlo non attivo: resta nello storico.',
           confirmLabel: 'Elimina', danger: true,
           onConfirm: () => { updateConfig(c => ({ ...c, doctors: c.doctors.filter(x => x.id !== d.id) })); onClose(); },
         })}><IconTrash size={16} /> Elimina</button>
@@ -170,7 +170,7 @@ function DoctorEditor({ doctor: d, config, onClose }: { doctor: Doctor; config: 
       </>}>
       <div className="row wrap" style={{ gap: 24 }}>
         <Switch checked={d.active} onChange={active => patch({ active })} label="Attivo" hint="Se spento non riceve turni ma resta nello storico." />
-        {config.rules.rotation.schemeId && <Switch checked={d.inRotation} onChange={inRotation => patch({ inRotation })} label="Segue la rotazione" />}
+        {config.rules.rotation.schemeId && <Switch checked={d.inRotation} onChange={inRotation => patch({ inRotation })} label="Segue la rotazione" hint="Chi non fa uno dei turni dello schema ne resta comunque fuori." />}
         <div className="field">
           <label>In servizio dal</label>
           <input className="input" type="month" value={d.since} onChange={e => patch({ since: e.target.value })} style={{ width: 170 }} />
@@ -190,7 +190,6 @@ function DoctorEditor({ doctor: d, config, onClose }: { doctor: Doctor; config: 
             <label key={s.id} className="check">
               <input type="checkbox" checked={!d.excludedShiftIds.includes(s.id)} onChange={() => patch({ excludedShiftIds: toggleIn(d.excludedShiftIds, s.id) })} />
               <span className="code-tag" style={{ background: s.color, color: textOn(s.color) }}>{s.code}</span> {s.name}
-              {s.areaId && <span className="tiny muted">(solo {config.areas.find(x => x.id === s.areaId)?.name})</span>}
             </label>
           ))}
         </div>

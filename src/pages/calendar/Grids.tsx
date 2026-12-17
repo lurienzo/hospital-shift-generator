@@ -15,7 +15,7 @@ import { UNIFORM, useColWidths, type ColWidths } from './colWidths';
 import { useStore } from '../../store/store';
 import { judge, setDragging, useDragging, type Verdict } from './dragCheck';
 import { addSlot, dropOnDoctorDay, dropOnSlot, planDoctorDay, planSlot } from './ops';
-import { areaColumns, buildGroups, offDoctors, shiftsInManyAreas, viewColumns, type AreaColumn, type ColumnGroup, type GroupMode, type LineLabel } from './layout';
+import { areaColumns, buildGroups, indexAssignments, offDoctors, shiftsInManyAreas, viewColumns, type AreaColumn, type ColumnGroup, type GroupMode, type LineLabel } from './layout';
 import { DoctorDayPopover, SlotPopover } from './Popovers';
 
 export type Layout = 'rows' | 'cols';
@@ -30,14 +30,6 @@ function useGridData(view: MonthView) {
   const analysis = view.analysis;
   return useMemo(() => {
     const assignments = view.version?.assignments ?? [];
-    const byDocDate = new Map<string, Assignment[]>();
-    const byKey = new Map<string, Assignment[]>();
-    for (const a of assignments) {
-      const k1 = `${a.doctorId}|${a.date}`;
-      (byDocDate.get(k1) ?? byDocDate.set(k1, []).get(k1)!).push(a);
-      const k2 = demandKey(a.date, a.areaId, a.shiftId);
-      (byKey.get(k2) ?? byKey.set(k2, []).get(k2)!).push(a);
-    }
     const sevByAssignment = new Map<string, Set<Tone>>();
     const issuesByCell = new Map<string, Issue[]>();
     for (const i of analysis?.issues ?? []) {
@@ -55,10 +47,7 @@ function useGridData(view: MonthView) {
       if (u.critical) e.critical += u.missing;
       missingByDate.set(u.date, e);
     }
-    const nightOn = (docId: string, date: string) =>
-      byDocDate.get(`${docId}|${date}`)?.some(a => ctx.shifts.get(a.shiftId)?.night)
-      ?? ctx.tailByDoctor.get(docId)?.some(a => a.date === date && ctx.shifts.get(a.shiftId)?.night) ?? false;
-    return { assignments, byDocDate, byKey, sevByAssignment, issuesByCell, missingByDate, nightOn };
+    return { ...indexAssignments(ctx, assignments), sevByAssignment, issuesByCell, missingByDate };
   }, [view.version, analysis, ctx]);
 }
 
@@ -410,11 +399,9 @@ export const AreaGrid = memo(function AreaGrid({ view, layout, mode = 'area' }: 
   const showOff = useStore(s => s.ui.showOffCols);
   // Smonto e riposo del giorno per le notti di un gruppo: chi le ha fatte
   // ieri / l'altro ieri. Lavorare in smonto e un errore, in riposo un avviso.
-  const dayOf = (docId: string, date: string) =>
-    data.byDocDate.get(`${docId}|${date}`) ?? ctx.tailByDoctor.get(docId)?.filter(a => a.date === date) ?? [];
   const offPills = (d: string, which: 'smonto' | 'riposo', night: ColumnGroup) => (
     <div className="off-stack">
-      {offDoctors(ctx, night, d, which, dayOf).map(doc => {
+      {offDoctors(ctx, night, d, which, data.dayOf).map(doc => {
         const skipped = (data.byDocDate.get(`${doc.id}|${d}`)?.length ?? 0) > 0;
         return (
           <span key={doc.id} className={`off-pill ${skipped ? (which === 'smonto' ? 'violated' : 'skipped') : ''}`} style={skipped ? undefined : { background: tint(doc.color, 22), color: 'var(--text-2)', boxShadow: `inset 3px 0 0 ${doc.color}` }}
@@ -478,7 +465,7 @@ export const AreaGrid = memo(function AreaGrid({ view, layout, mode = 'area' }: 
           <div className="pop-label">Aggiungi un turno · {formatDay(addPop.date)}</div>
           {(mode === 'area'
             ? ctx.config.shiftTypes
-              .filter(s => (!s.areaId || s.areaId === addPop.group.cols[0].area.id) && (addPop.group.night ? addPop.group.cols.some(c => c.shift.id === s.id) : s.kind !== 'night' || !groups.some(g => g.night && g.cols[0].area.id === addPop.group.cols[0].area.id)))
+              .filter(s => (addPop.group.night ? addPop.group.cols.some(c => c.shift.id === s.id) : s.kind !== 'night' || !groups.some(g => g.night && g.cols[0].area.id === addPop.group.cols[0].area.id)))
               .map(s => ({ areaId: addPop.group.cols[0].area.id, shiftId: s.id, label: s.name, color: s.color, code: s.code }))
             : ctx.config.areas.map(a => ({ areaId: a.id, shiftId: addPop.group.id, label: a.name, color: a.color, code: shortName(a.name) }))
           ).map(o => {

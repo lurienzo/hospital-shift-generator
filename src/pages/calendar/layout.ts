@@ -5,6 +5,22 @@ import { demandKey, type MonthContext } from '../../domain/context';
 import { addDays } from '../../domain/dates';
 import type { Area, Assignment, Doctor, ShiftType } from '../../domain/types';
 
+/** Turni del mese indicizzati; `dayOf` e `nightOn` arrivano anche agli ultimi giorni del mese prima. */
+export function indexAssignments(ctx: MonthContext, assignments: readonly Assignment[]) {
+  const byDocDate = new Map<string, Assignment[]>();
+  const byKey = new Map<string, Assignment[]>();
+  for (const a of assignments) {
+    const k1 = `${a.doctorId}|${a.date}`;
+    (byDocDate.get(k1) ?? byDocDate.set(k1, []).get(k1)!).push(a);
+    const k2 = demandKey(a.date, a.areaId, a.shiftId);
+    (byKey.get(k2) ?? byKey.set(k2, []).get(k2)!).push(a);
+  }
+  const dayOf = (docId: string, date: string): readonly Assignment[] =>
+    byDocDate.get(`${docId}|${date}`) ?? ctx.tailByDoctor.get(docId)?.filter(a => a.date === date) ?? [];
+  const nightOn = (docId: string, date: string) => dayOf(docId, date).some(a => ctx.shifts.get(a.shiftId)?.night);
+  return { byDocDate, byKey, dayOf, nightOn };
+}
+
 /** Un posto ricorrente: area + turno + indice (se servono piu medici). */
 export interface AreaColumn { area: Area; shift: ShiftType; index: number; count: number }
 

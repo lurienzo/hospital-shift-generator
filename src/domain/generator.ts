@@ -14,7 +14,7 @@
 // 5. Una ricerca locale (spostamenti e scambi, a catene intere) rifinisce il
 //    risultato.
 
-import { blockStart, COST, evaluateDoctor, groupByDoctor, schemePositions, schemeShiftAt, type DoctorEval } from './analysis';
+import { blockStart, COST, evaluateDoctor, schemePositions, schemeShiftAt, type DoctorEval } from './analysis';
 import { demandKey, type MonthContext, type Slot } from './context';
 import { addDays } from './dates';
 import { uid } from './defaults';
@@ -248,13 +248,13 @@ function greedy(ctx: MonthContext, locked: Assignment[], random: () => number, n
     for (const slot of order) {
       if (state.isFilled(slot)) continue;
       const chain = chainFrom(ctx, state, slot, byDate);
-      const critical = chain.some(s => s.critical);
       let best: { doc: Doctor; cost: number; ev: DoctorEval; adds: Assignment[] } | null = null;
       for (const doc of ctx.doctors) {
         const before = state.evals.get(doc.id)!;
-        const adds = (doc.inRotation ? chain : [slot]).map(s => makeAssignment(s, doc.id));
+        const slots = doc.inRotation ? chain : [slot];
+        const adds = slots.map(s => makeAssignment(s, doc.id));
         const after = state.tryAdd(doc, adds);
-        if (!feasible(before, after, critical)) continue;
+        if (!feasible(before, after, slots.some(s => s.critical))) continue;
         // Un turno opzionale va solo a chi ci guadagna (es. chi e sotto carico).
         if (slot.optional && after.total - before.total >= 0) continue;
         const cost = after.total - before.total + (random() - 0.5) * noise;
@@ -392,5 +392,3 @@ export function generate(ctx: MonthContext, options: GenerateOptions = {}): Gene
   const assignments = [...best.all(), ...locked.filter(a => !active.has(a.doctorId))];
   return { assignments, score: best.score(), iterations };
 }
-
-export { groupByDoctor };

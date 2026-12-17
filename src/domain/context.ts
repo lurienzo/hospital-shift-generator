@@ -47,7 +47,7 @@ export interface MonthContext {
   /** Ultimi giorni del mese precedente (versione definitiva): continuita di smonto, riposo, rotazione. */
   tailByDoctor: Map<string, Assignment[]>;
   tailDates: string[];
-  /** Il mese precedente ha una versione definitiva: la coda e affidabile. */
+  /** Il mese precedente ha turni negli ultimi giorni: la coda e affidabile. */
   hasTail: boolean;
   fair: Map<string, FairBase>;
   scheme: SchemeStep[] | null;
@@ -141,19 +141,26 @@ export function activeAssignments(data: MonthData | undefined): Assignment[] | n
   return data.versions.find(v => v.id === data.activeVersionId)?.assignments ?? null;
 }
 
-export function buildContext({ config, year, month, months }: BuildContextInput): MonthContext {
+export function buildContext({ config: current, year, month, months }: BuildContextInput): MonthContext {
   const key = monthKey(year, month);
   const data = months[key] ?? emptyMonth();
+  const config = data.config ?? current;
+  const prev = shiftMonth(year, month, -1);
+  const prevData = months[monthKey(prev.year, prev.month)];
   const dates = monthDates(year, month);
   const holidays = monthHolidays(year, month, config.rules.patronDay, data);
-  const shifts = shiftInfos(config);
-  const doctors = config.doctors.filter(d => d.active);
+  // Anche i turni del mese prima: una notte eliminata da poco impone comunque lo smonto il giorno 1.
+  const shifts = new Map([...shiftInfos(prevData?.config ?? config), ...shiftInfos(config)]);
+  const scheme = config.rules.schemes.find(s => s.id === config.rules.rotation.schemeId);
+  const steps = scheme?.steps.filter(s => s.kind !== 'shift' || shifts.has(s.shiftId)) ?? [];
+  // Chi non fa uno dei turni dello schema non puo seguirlo: lavora fuori rotazione.
+  const doctors = config.doctors.filter(d => d.active).map(d => ({
+    ...d, inRotation: d.inRotation && !steps.some(s => s.kind === 'shift' && d.excludedShiftIds.includes(s.shiftId)),
+  }));
   const { slots, demand, removed } = buildSlots(config, dates, holidays, data.overrides ?? {});
 
   // Coda del mese precedente: solo la versione definitiva fa testo.
-  const prev = shiftMonth(year, month, -1);
-  const prevActive = activeAssignments(months[monthKey(prev.year, prev.month)]);
-  const prevAssignments = prevActive ?? [];
+  const prevAssignments = activeAssignments(prevData) ?? [];
   const tailDates = Array.from({ length: TAIL_DAYS }, (_, i) => addDays(dates[0], i - TAIL_DAYS));
   const tailSet = new Set(tailDates);
   const tailByDoctor = new Map<string, Assignment[]>();
@@ -163,10 +170,6 @@ export function buildContext({ config, year, month, months }: BuildContextInput)
     list.push(a);
     tailByDoctor.set(a.doctorId, list);
   }
-
-  const schemeId = config.rules.rotation.schemeId;
-  const scheme = config.rules.schemes.find(s => s.id === schemeId);
-  const steps = scheme?.steps.filter(s => s.kind !== 'shift' || shifts.has(s.shiftId)) ?? [];
 
   const ctx: MonthContext = {
     year, month, key, dates,
@@ -183,7 +186,7 @@ export function buildContext({ config, year, month, months }: BuildContextInput)
     removed,
     tailByDoctor,
     tailDates,
-    hasTail: prevActive !== null,
+    hasTail: tailByDoctor.size > 0,
     fair: new Map(),
     scheme: steps.length > 0 ? steps : null,
   };

@@ -131,9 +131,8 @@ function distribute(
 }
 
 export function buildFairness(ctx: MonthContext, months: Record<string, MonthData>): Map<string, FairBase> {
-  const { config, doctors } = ctx;
+  const { config, doctors, shifts } = ctx;
   const rules = config.rules;
-  const shifts = ctx.shifts.size ? ctx.shifts : shiftInfos(config);
   const result = new Map<string, FairBase>(doctors.map(d => [d.id, { histActual: emptyTally(), histExpected: emptyTally(), expected: emptyTally(), months: 0 }]));
   const expected = new Map(doctors.map(d => [d.id, result.get(d.id)!.expected]));
 
@@ -143,18 +142,22 @@ export function buildFairness(ctx: MonthContext, months: Record<string, MonthDat
     if (!version) continue;
     const { year, month } = parseMonthKey(key);
     const dates = monthDates(year, month);
-    const holidays = monthHolidays(year, month, rules.patronDay, data);
+    // Il mese si rilegge con la configurazione che aveva, se e stata conservata.
+    const past = data.config ?? config;
+    const pastShifts = data.config ? shiftInfos(past) : shifts;
+    const pastAreas = new Map(past.areas.map(a => [a.id, a]));
+    const pastDoctors = doctors.map(d => ({ ...(past.doctors.find(x => x.id === d.id) ?? d), since: d.since }));
+    const holidays = monthHolidays(year, month, past.rules.patronDay, data);
     const monthTotal = emptyTally();
     for (const a of version.assignments) {
       const fb = result.get(a.doctorId);
       if (!fb) continue;
-      const area = ctx.areas.get(a.areaId);
-      const critical = !!area?.coverage[dayKeyOf(a.date, holidays)]?.[a.shiftId]?.critical;
-      addToTally(fb.histActual, a.date, a.areaId, shifts.get(a.shiftId), holidays, critical);
-      addToTally(monthTotal, a.date, a.areaId, shifts.get(a.shiftId), holidays, critical);
+      const critical = !!pastAreas.get(a.areaId)?.coverage[dayKeyOf(a.date, holidays)]?.[a.shiftId]?.critical;
+      addToTally(fb.histActual, a.date, a.areaId, pastShifts.get(a.shiftId), holidays, critical);
+      addToTally(monthTotal, a.date, a.areaId, pastShifts.get(a.shiftId), holidays, critical);
     }
     for (const d of doctors) if (!d.since || d.since <= key) result.get(d.id)!.months++;
-    distribute(doctors, config, monthTotal, d => availability(d, key, data, dates) * partTimeFactor(d, rules), expected);
+    distribute(pastDoctors, past, monthTotal, d => availability(d, key, data, dates) * partTimeFactor(d, past.rules), expected);
   }
 
   for (const fb of result.values()) sumTally(fb.histExpected, fb.expected);

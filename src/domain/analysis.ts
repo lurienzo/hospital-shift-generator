@@ -6,7 +6,7 @@
 // calendario segnala.
 
 import { addToTally, emptyTally, SCALAR_KEYS, type Tally } from './fairness';
-import { demandKey, dayKeyOf, type MonthContext, type ShiftInfo, type Slot } from './context';
+import { demandKey, dayKeyOf, type MonthContext, type ShiftInfo } from './context';
 import { addDays, diffDays, formatDay, weekStart, weekdayOf } from './dates';
 import type { Assignment, Doctor, SchemeStep } from './types';
 
@@ -192,10 +192,12 @@ export function evaluateDoctor(ctx: MonthContext, doc: Doctor, list: readonly As
     issues?.push({ kind, severity, message, doctorId: doc.id, date: date ?? a?.date, assignmentId: a?.id, areaId: a?.areaId, shiftId: a?.shiftId });
   };
 
-  // Indice per data (coda + mese).
+  // Indice per data (coda + mese). Un turno eliminato dalla configurazione puo
+  // restare nei calendari salvati: senza orario ne tipo non si puo valutare.
   const byDate = new Map<string, Assignment[]>();
-  for (const a of tail) (byDate.get(a.date) ?? byDate.set(a.date, []).get(a.date)!).push(a);
-  for (const a of list) (byDate.get(a.date) ?? byDate.set(a.date, []).get(a.date)!).push(a);
+  for (const a of [...tail, ...list]) {
+    if (ctx.shifts.has(a.shiftId)) (byDate.get(a.date) ?? byDate.set(a.date, []).get(a.date)!).push(a);
+  }
   const nightOn = (date: string) => byDate.get(date)?.some(a => ctx.shifts.get(a.shiftId)?.night) ?? false;
 
   const tally = emptyTally();
@@ -311,22 +313,22 @@ export function evaluateDoctor(ctx: MonthContext, doc: Doctor, list: readonly As
   // Ore settimanali e mensili.
   const target = doctorHours(ctx, doc);
   if (target) {
-    const weeks = new Map<string, { hours: number; days: number }>();
+    // Il massimo vale intero anche per l'ultima settimana, se il mese la taglia:
+    // i giorni che mancano li controlla il mese dopo, che riparte dalla coda.
+    const weeks = new Map<string, number>();
     const known = [...ctx.tailDates, ...ctx.dates];
     const lastWeek = weekStart(ctx.dates[ctx.dates.length - 1]);
     for (const date of known) {
       const ws = weekStart(date);
       if (ws < weekStart(ctx.dates[0]) || ws > lastWeek) continue;
-      const w = weeks.get(ws) ?? { hours: 0, days: 0 };
-      w.days++;
-      for (const a of byDate.get(date) ?? []) w.hours += ctx.shifts.get(a.shiftId)?.hours ?? 0;
-      weeks.set(ws, w);
+      let hours = weeks.get(ws) ?? 0;
+      for (const a of byDate.get(date) ?? []) hours += ctx.shifts.get(a.shiftId)?.hours ?? 0;
+      weeks.set(ws, hours);
     }
-    for (const [ws, w] of weeks) {
-      const max = target.max * w.days / 7;
-      if (w.hours > max + 0.01) {
-        const over = w.hours - max;
-        const msg = `settimana del ${formatDay(ws)}: ${round(w.hours)}h, oltre il massimo di ${round(max)}h`;
+    for (const [ws, hours] of weeks) {
+      if (hours > target.max + 0.01) {
+        const over = hours - target.max;
+        const msg = `settimana del ${formatDay(ws)}: ${round(hours)}h, oltre il massimo di ${round(target.max)}h`;
         if (target.enforcement === 'cap') push('hours-cap', 'error', msg, undefined, ws);
         else { soft += over * COST.hoursWeekPerHour; push('hours-week', 'info', msg, undefined, ws); }
       }
@@ -613,5 +615,3 @@ export function blockStart(date: string, startWeekday: number): string {
   const offset = (weekdayOf(date) - startWeekday + 7) % 7;
   return addDays(date, -offset);
 }
-
-export type { Slot };

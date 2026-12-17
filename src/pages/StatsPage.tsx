@@ -4,6 +4,7 @@ import { buildContext } from '../domain/context';
 import { MONTH_NAMES, parseMonthKey } from '../domain/dates';
 import { emptyTally, sumTally, type Tally } from '../domain/fairness';
 import { activeAssignments } from '../domain/context';
+import type { ServiceConfig } from '../domain/types';
 import { useMonthView } from '../store/month';
 import { setUi, useStore } from '../store/store';
 import { Seg } from '../ui/kit';
@@ -106,10 +107,13 @@ export function StatsPage() {
     return [...set].sort();
   }, [months, view.version, view.key]);
 
+  // Un mese passato si mostra con medici e fasce di allora.
+  const shown = scope === 'month' ? view.ctx?.config ?? config : config;
+
   const rows = useMemo<Row[]>(() => {
     // "Tutti i calendari": ogni mese con una versione definitiva, piu il mese aperto.
     const keys = scope === 'month' ? [view.key] : allKeys;
-    const map = new Map<string, Row>(config.doctors.filter(d => d.active).map(d => [d.id, {
+    const map = new Map<string, Row>(shown.doctors.map(d => [d.id, {
       doctorId: d.id, name: d.name, color: d.color, tally: emptyTally(), expected: null, riposi: 0, desOk: 0, desTot: 0, nnOk: 0, nnTot: 0, ferie: 0, assenze: 0, months: 0, blocks: {},
     }]));
     for (const key of keys) {
@@ -121,7 +125,7 @@ export function StatsPage() {
       const an = isCurrent && view.rawAnalysis ? view.rawAnalysis : analyzeSchedule(ctx, assignments);
       // Diurnismo: una settimana a cavallo di due mesi resta una sola.
       for (const a of assignments) {
-        const shift = config.shiftTypes.find(s => s.id === a.shiftId);
+        const shift = ctx.shifts.get(a.shiftId);
         const row = map.get(a.doctorId);
         if (!shift?.block || !row) continue;
         const b = row.blocks[shift.id] ??= { weeks: new Set(), days: 0 };
@@ -158,15 +162,19 @@ export function StatsPage() {
     if (scope === 'all' && keys.length > 0) {
       // Quota attesa su tutto lo storico: contesto dell'ultimo mese con equita
       // calcolata su tutti i mesi definitivi precedenti.
-      const last = parseMonthKey(keys[keys.length - 1]);
-      const allConfig = { ...config, rules: { ...config.rules, fairnessWindow: 'all' as const } };
-      const ctxAll = buildContext({ config: allConfig, year: last.year, month: last.month, months });
+      const lastKey = keys[keys.length - 1];
+      const last = parseMonthKey(lastKey);
+      const base = months[lastKey]?.config ?? config;
+      const allConfig = { ...base, rules: { ...base.rules, fairnessWindow: 'all' as const } };
+      const ctxAll = buildContext({ config: allConfig, year: last.year, month: last.month, months: { ...months, [lastKey]: { ...months[lastKey], config: allConfig } } });
       for (const row of map.values()) row.expected = ctxAll.fair.get(row.doctorId)?.expected ?? null;
     }
-    return [...map.values()];
-  }, [scope, view, config, months, allKeys]);
+    // Chi non e piu attivo compare solo se in questi mesi ha lavorato.
+    const active = new Set(shown.doctors.filter(d => d.active).map(d => d.id));
+    return [...map.values()].filter(r => active.has(r.doctorId) || r.tally.total > 0);
+  }, [scope, view, config, shown, months, allKeys]);
 
-  const blockShifts = config.shiftTypes.filter(s => s.block);
+  const blockShifts = shown.shiftTypes.filter(s => s.block);
   const max = (k: keyof Omit<Tally, 'byShift' | 'byArea'>) => Math.max(1, ...rows.map(r => r.tally[k]));
   const anyData = rows.some(r => r.tally.total > 0);
   const monthsLabel = allKeys.map(k => { const { year, month } = parseMonthKey(k); return `${MONTH_NAMES[month - 1].slice(0, 3)} ${String(year).slice(2)}`; }).join(', ');
@@ -264,14 +272,13 @@ export function StatsPage() {
           </section>
         )}
 
-        {anyData && <BreakdownCard rows={rows} />}
+        {anyData && <BreakdownCard rows={rows} config={shown} />}
       </div>
     </>
   );
 }
 
-function BreakdownCard({ rows }: { rows: Row[] }) {
-  const config = useStore(s => s.config)!;
+function BreakdownCard({ rows, config }: { rows: Row[]; config: ServiceConfig }) {
   const [by, setBy] = useState<'shift' | 'area'>('shift');
   const { sort, toggle, apply } = useSort();
   const cols = by === 'shift' ? config.shiftTypes.map(s => ({ id: s.id, label: s.name, color: s.color })) : config.areas.map(a => ({ id: a.id, label: a.name, color: a.color }));

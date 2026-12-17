@@ -7,6 +7,7 @@ import { addDays, monthDates, monthKey, weekdayOf } from './dates';
 import { DAY_KEYS } from './types';
 import { defaultRules, emptyCoverage, EXAMPLE_DOCTORS, fillCoverage, makeArea, makeDoctor, makeShift, templateConfig } from './defaults';
 import { generate } from './generator';
+import { deleteShift } from './fasce';
 import { easterSunday, italianHolidays, monthHolidays } from './holidays';
 import { emptyMonth, type MonthData, type ServiceConfig } from './types';
 
@@ -365,5 +366,63 @@ describe('rotazione vincolante lunga → notte → smonto → riposo', () => {
     const mine = ok.issues.filter(i => i.doctorId === d);
     expect(mine.filter(i => i.severity === 'error')).toEqual([]);
     expect(mine.some(i => i.kind === 'riposo')).toBe(true);
+  });
+
+  it('un turno eliminato ma ancora in calendario non blocca l’analisi', () => {
+    const config = rotationConfig();
+    const ctx = buildContext({ config, year: 2026, month: 12, months: {} });
+    const { assignments } = generate(ctx, { timeMs: 300, seed: 1 });
+    const night = config.shiftTypes.find(s => s.code === 'N')!.id;
+    const after = buildContext({ config: deleteShift(config, night), year: 2026, month: 12, months: {} });
+    expect(() => analyzeSchedule(after, assignments)).not.toThrow();
+  });
+
+  it('chi non fa notti lavora fuori rotazione, non resta senza turni', () => {
+    const config = rotationConfig();
+    config.doctors[0].excludedShiftIds = [config.shiftTypes.find(s => s.code === 'N')!.id];
+    const ctx = buildContext({ config, year: 2026, month: 12, months: {} });
+    const { assignments } = generate(ctx, { timeMs: 1500, seed: 3 });
+    expect(assignments.filter(a => a.doctorId === config.doctors[0].id).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('un mese precedente vuoto non lascia scoperte le notti del giorno 1', () => {
+    const november = { ...emptyMonth(), versions: [{ id: 'v', name: 'v', createdAt: '', updatedAt: '', assignments: [] }], activeVersionId: 'v' };
+    const ctx = buildContext({ config: rotationConfig(), year: 2026, month: 12, months: { '2026-11': november } });
+    expect(analyzeSchedule(ctx, generate(ctx, { timeMs: 1500, seed: 1 }).assignments).counts.uncovered).toBe(0);
+  });
+
+  it('la notte critica del giorno dopo non fa sforare il tetto a una lunga normale', () => {
+    const config = rotationConfig(1);
+    const [L, N] = ['L', 'N'].map(c => config.shiftTypes.find(s => s.code === c)!.id);
+    config.doctors[0].inRotation = false;
+    config.rules.hours = { enabled: true, min: 0, max: 10, enforcement: 'cap' };
+    for (const a of config.areas) for (const k of DAY_KEYS) if (a.coverage[k][N]) a.coverage[k][N].critical = true;
+    const ctx = buildContext({ config, year: 2026, month: 12, months: {} });
+    expect(generate(ctx, { timeMs: 300, seed: 1 }).assignments.filter(a => a.shiftId === L)).toEqual([]);
+  });
+});
+
+describe('tetto di ore e mesi passati', () => {
+  it('l’ultima settimana tagliata dal mese ha il massimo intero', () => {
+    const config = tiConfig(1);
+    config.rules.hours = { enabled: true, min: 0, max: 38, enforcement: 'cap' };
+    const ctx = buildContext({ config, year: 2026, month: 11, months: {} }); // il 30 e lunedi
+    const night = config.shiftTypes.find(s => s.kind === 'night')!.id;
+    const a: Assignment = { id: 'x', date: '2026-11-30', areaId: config.areas[0].id, shiftId: night, doctorId: config.doctors[0].id };
+    expect(analyzeSchedule(ctx, [a]).issues.filter(i => i.kind === 'hours-cap')).toEqual([]);
+  });
+
+  it('un mese con la sua configurazione non cambia, nemmeno nell’equità, se il servizio cambia', () => {
+    const config = tiConfig(9);
+    const november = buildContext({ config, year: 2026, month: 11, months: {} });
+    const { assignments } = generate(november, { timeMs: 300, seed: 1 });
+    const months = { '2026-11': { ...emptyMonth(), config, versions: [{ id: 'v', name: 'v', createdAt: '', updatedAt: '', assignments }], activeVersionId: 'v' } };
+    const night = config.shiftTypes.find(s => s.kind === 'night')!.id;
+    const now = deleteShift({ ...config, doctors: config.doctors.map((d, i) => ({ ...d, active: i > 0 })) }, night);
+    const reread = analyzeSchedule(buildContext({ config: now, year: 2026, month: 11, months }), assignments);
+    expect(reread.counts).toEqual(analyzeSchedule(november, assignments).counts);
+    const december = buildContext({ config: now, year: 2026, month: 12, months });
+    const nights = assignments.filter(a => a.shiftId === night && a.doctorId !== config.doctors[0].id).length;
+    expect([...december.fair.values()].reduce((s, f) => s + f.histActual.nights, 0)).toBe(nights);
   });
 });

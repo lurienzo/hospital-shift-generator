@@ -6,10 +6,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { demandKey } from '../../domain/context';
 import { addDays, monthLabel, parseIso, WEEKDAY_LETTER, WEEKDAY_SHORT, weekdayOf } from '../../domain/dates';
-import type { Assignment, Doctor } from '../../domain/types';
+import type { Doctor } from '../../domain/types';
 import { shortName } from '../../io/excel';
 import type { MonthView } from '../../store/month';
-import { areaColumns, buildGroups, offDoctors, shiftsInManyAreas, viewColumns, type ColumnGroup, type LineLabel } from './layout';
+import { areaColumns, buildGroups, indexAssignments, offDoctors, shiftsInManyAreas, viewColumns, type ColumnGroup, type LineLabel } from './layout';
 
 type Mode = 'doctor' | 'area' | 'shift';
 
@@ -86,19 +86,7 @@ export function PrintSheet({ view, mode, layout, showOff, serviceName }: {
 
   const ctx = view.ctx;
   if (!ctx || !view.version) return null;
-  const assignments = view.version.assignments;
-
-  const byDocDate = new Map<string, Assignment[]>();
-  const byKey = new Map<string, Assignment[]>();
-  for (const a of assignments) {
-    const k1 = `${a.doctorId}|${a.date}`;
-    (byDocDate.get(k1) ?? byDocDate.set(k1, []).get(k1)!).push(a);
-    const k2 = demandKey(a.date, a.areaId, a.shiftId);
-    (byKey.get(k2) ?? byKey.set(k2, []).get(k2)!).push(a);
-  }
-  const nightOn = (docId: string, date: string) =>
-    byDocDate.get(`${docId}|${date}`)?.some(a => ctx.shifts.get(a.shiftId)?.night)
-    ?? ctx.tailByDoctor.get(docId)?.some(a => a.date === date && ctx.shifts.get(a.shiftId)?.night) ?? false;
+  const { byDocDate, byKey, dayOf, nightOn } = indexAssignments(ctx, view.version.assignments);
   const ambiguous = shiftsInManyAreas(ctx);
   const rowClass = (d: string) => (ctx.holidays.has(d) ? 'p-hol' : weekdayOf(d) >= 5 ? 'p-we' : '');
 
@@ -142,8 +130,6 @@ export function PrintSheet({ view, mode, layout, showOff, serviceName }: {
     return parts;
   };
 
-  const dayOf = (docId: string, date: string) =>
-    byDocDate.get(`${docId}|${date}`) ?? ctx.tailByDoctor.get(docId)?.filter(a => a.date === date) ?? [];
   const offDay = (d: string, which: 'smonto' | 'riposo', night: ColumnGroup) => offDoctors(ctx, night, d, which, dayOf)
     .map(doc => <span key={doc.id} className="p-doc p-doc-off" style={{ background: pastel(doc.color, 16), borderLeftColor: doc.color }}>{surname(doc.name)}</span>);
 
