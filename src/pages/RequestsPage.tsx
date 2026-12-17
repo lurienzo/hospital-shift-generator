@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addDays, formatDay, parseIso, toIso, WEEKDAY_LETTER, WEEKDAY_SHORT, weekdayOf } from '../domain/dates';
+import { addDays, formatDay, monthLabel, parseIso, parseMonthKey, plural, toIso, WEEKDAY_LETTER, WEEKDAY_SHORT, weekdayOf } from '../domain/dates';
 import { REQUEST_CODES, REQUEST_INFO, type Doctor, type RequestCode } from '../domain/types';
 import { downloadRequestsTemplate, readRequestsFile, type RequestsLayout } from '../io/excel';
 import { parseDelimited, parseRequestGrid, type GridImport } from '../io/requestsGrid';
@@ -11,6 +11,8 @@ import { useConfirm } from '../ui/useConfirm';
 import { Topbar } from '../ui/Topbar';
 
 type Brush = RequestCode | 'erase';
+
+const monthName = (key: string) => { const { year, month } = parseMonthKey(key); return monthLabel(year, month); };
 
 interface Drag { doctorId: string; from: string; to: string }
 
@@ -112,7 +114,7 @@ export function RequestsPage() {
       return { ...m, requests };
     });
     const n = importResult.matched.reduce((s, x) => s + x.count, 0);
-    notify(`Importate ${n} richieste per ${importResult.matched.length} medici`);
+    notify(`${plural(n, 'richiesta importata', 'richieste importate')} per ${plural(importResult.matched.length, 'medico', 'medici')}`);
     setImportResult(null);
   };
 
@@ -287,7 +289,7 @@ export function RequestsPage() {
               setImportResult({ ...r, source: 'testo incollato' });
             }}>Continua</button>
           </>}>
-          <textarea className="textarea" rows={12} value={paste} onChange={e => setPaste(e.target.value)} autoFocus placeholder={'Medico\t1\t2\t3\t…\nDott. Rossi\tF\tF\t\t…'} />
+          <textarea className="textarea" aria-label="Tabella copiata da Excel" rows={12} value={paste} onChange={e => setPaste(e.target.value)} autoFocus placeholder={'Medico\t1\t2\t3\t…\nDott. Rossi\tF\tF\t\t…'} />
         </Modal>
       )}
 
@@ -300,7 +302,7 @@ export function RequestsPage() {
             <button className="btn primary" disabled={importResult.matched.length === 0} onClick={applyImport}>Importa</button>
           </>}>
           {importResult.sheetMonth && importResult.sheetMonth !== key && (
-            <div className="badge warn" style={{ height: 'auto', padding: '6px 10px' }}>Il file è per {importResult.sheetMonth}, ma stai guardando {key}: le richieste verranno messe nei giorni di questo mese.</div>
+            <div className="badge warn" style={{ height: 'auto', padding: '6px 10px' }}>Il file è per {monthName(importResult.sheetMonth)}, ma stai guardando {monthName(key)}: le richieste verranno messe nei giorni di questo mese.</div>
           )}
           <div className="col">
             <span className="label">Medici riconosciuti ({importResult.matched.length})</span>
@@ -345,19 +347,19 @@ function RangeDialog({ doctors, dates, onClose, onApply }: {
       </>}>
       <div className="form-grid">
         <div className="field"><label>Medico</label>
-          <select className="select" value={docId} onChange={e => setDocId(e.target.value)}>{doctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+          <select className="select" aria-label="Medico" value={docId} onChange={e => setDocId(e.target.value)}>{doctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </div>
         <div className="field"><label>Tipo</label>
-          <select className="select" value={code} onChange={e => setCode(e.target.value as Brush)}>
+          <select className="select" aria-label="Tipo" value={code} onChange={e => setCode(e.target.value as Brush)}>
             {REQUEST_CODES.map(c => <option key={c} value={c}>{REQUEST_INFO[c].label}</option>)}
             <option value="erase">Cancella</option>
           </select>
         </div>
         <div className="field"><label>Dal</label>
-          <input className="input" type="date" value={from} min={dates[0]} max={dates[dates.length - 1]} onChange={e => setFrom(e.target.value || toIso(year, month, 1))} />
+          <input className="input" aria-label="Dal" type="date" value={from} min={dates[0]} max={dates[dates.length - 1]} onChange={e => setFrom(e.target.value || toIso(year, month, 1))} />
         </div>
         <div className="field"><label>Al</label>
-          <input className="input" type="date" value={to} min={dates[0]} max={dates[dates.length - 1]} onChange={e => setTo(e.target.value || dates[dates.length - 1])} />
+          <input className="input" aria-label="Al" type="date" value={to} min={dates[0]} max={dates[dates.length - 1]} onChange={e => setTo(e.target.value || dates[dates.length - 1])} />
         </div>
       </div>
     </Modal>

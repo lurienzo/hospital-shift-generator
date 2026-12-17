@@ -26,7 +26,7 @@ const EXPECTED_HASH = (import.meta.env.VITE_APP_PASSWORD_SHA256 ?? '').trim().to
  * - senza spunta va in `sessionStorage`, quindi vale finché il browser resta
  *   aperto e si ripete alla prossima apertura;
  * - con la spunta va in `localStorage`, quindi resta fino a quando non si
- *   dimentica da Impostazioni.
+ *   dimentica da Servizi e backup.
  *
  * Il valore salvato è l'impronta attesa, non un semplice "sì": se la password
  * dell'applicazione viene cambiata, quella ricordata non sblocca più niente.
@@ -134,7 +134,7 @@ function PasswordForm({ onUnlock }: { onUnlock: () => void }) {
 
         <p className="hint">
           I turni restano salvati in questo browser e non passano da nessun server.
-          {remember && ' Per farla richiedere di nuovo: Impostazioni, riquadro Accesso.'}
+          {remember && ' Per farla richiedere di nuovo: Servizi e backup, riquadro Accesso.'}
         </p>
       </form>
     </div>
@@ -142,7 +142,7 @@ function PasswordForm({ onUnlock }: { onUnlock: () => void }) {
 }
 
 /**
- * Riquadro in Impostazioni per disdire il «ricorda la password».
+ * Riquadro in Servizi e backup per disdire il «ricorda la password».
  *
  * Non rimette il blocco sulla sessione in corso, di proposito: farlo adesso
  * smonterebbe l'applicazione e porterebbe via le modifiche non salvate. Toglie

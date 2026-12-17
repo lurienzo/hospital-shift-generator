@@ -4,7 +4,7 @@ import { uid } from '../domain/defaults';
 import { italianHolidays } from '../domain/holidays';
 import type { Priority, Rules, Scheme, SchemeStep } from '../domain/types';
 import { updateConfig, useStore } from '../store/store';
-import { IconPlus, IconTrash } from '../ui/icons';
+import { IconPlus, IconTrash, IconX } from '../ui/icons';
 import { NumberInput, Seg, Switch, TextInput } from '../ui/kit';
 import { textOn } from '../ui/color';
 import { Topbar } from '../ui/Topbar';
@@ -39,14 +39,14 @@ export function RulesPage() {
         <section className="card">
           <div className="card-head"><h2>Equità</h2><p className="hint">Il generatore bilancia i turni sommando i mesi già resi definitivi: chi ha fatto più notti nei mesi scorsi ne riceve meno. La quota di ciascuno tiene conto di ferie, assenze, part-time e data di ingresso.</p></div>
           <div className="card-body col" style={{ gap: 16 }}>
-            <div className="row wrap">
-              <span className="label" style={{ minWidth: 180 }}>Mesi considerati</span>
+            <div className="setting">
+              <span className="label">Mesi considerati</span>
               <Seg value={rules.fairnessWindow} onChange={fairnessWindow => patchRules(() => ({ fairnessWindow }))}
                 options={[{ value: 'year', label: 'Anno in corso' }, { value: '12m', label: 'Ultimi 12 mesi' }, { value: 'all', label: 'Tutto lo storico' }]} />
             </div>
             {WEIGHT_LABELS.map(w => (
-              <div key={w.key} className="row wrap">
-                <div className="col" style={{ gap: 0, minWidth: 180 }}>
+              <div key={w.key} className="setting">
+                <div className="col" style={{ gap: 0 }}>
                   <span className="label">{w.label}</span>
                   <span className="hint">{w.hint}</span>
                 </div>
@@ -67,35 +67,35 @@ export function RulesPage() {
               label="Lunghe: più turni nello stesso giorno"
               hint="Permette allo stesso medico turni attaccati nella stessa giornata, es. mattina + pomeriggio = lunga 08–20. Turni staccati (mattina + notte) non sono mai una lunga. Anche se spento, un turno critico può forzarlo." />
             {rules.allowMultiplePerDay && (
-              <div className="row wrap">
-                <div className="col" style={{ gap: 0, minWidth: 260 }}>
+              <div className="setting">
+                <div className="col" style={{ gap: 0 }}>
                   <span className="label">Massimo ore in una giornata</span>
                   <span className="hint">Una lunga non può superarle (es. 12 = mattina + pomeriggio, non pomeriggio + notte).</span>
                 </div>
-                <NumberInput value={rules.maxDayHours} min={1} max={24} onCommit={v => patchRules(() => ({ maxDayHours: v ?? 12 }))} />
+                <NumberInput aria-label="Massimo ore in una giornata" value={rules.maxDayHours} min={1} max={24} onCommit={v => patchRules(() => ({ maxDayHours: v ?? 12 }))} />
               </div>
             )}
-            <div className="row wrap">
-              <div className="col" style={{ gap: 0, minWidth: 260, maxWidth: 520 }}>
+            <div className="setting">
+              <div className="col" style={{ gap: 0 }}>
                 <span className="label">Lunga nella stessa area</span>
                 <span className="hint">Chi fa mattina in una sala che prosegue il pomeriggio, se fa anche il pomeriggio lo fa in quella sala. Se fa solo la mattina torna a casa e il pomeriggio lo copre un altro; se la sala chiude, può spostarsi altrove.</span>
               </div>
               <Seg value={rules.longSameArea} onChange={longSameArea => patchRules(() => ({ longSameArea }))}
                 options={[{ value: 'binding', label: 'Obbligatoria' }, { value: 'preference', label: 'Preferibile' }, { value: 'off', label: 'Libera' }]} />
             </div>
-            <div className="row wrap">
-              <div className="col" style={{ gap: 0, minWidth: 260, maxWidth: 520 }}>
+            <div className="setting">
+              <div className="col" style={{ gap: 0 }}>
                 <span className="label">Distanza minima fra due notti (giorni)</span>
                 <span className="hint">Es. 5: dopo la notte del 1 la successiva non prima del 6. Il generatore la rispetta finché ci sono medici disponibili; se non può, lo segnala.</span>
               </div>
-              <NumberInput value={rules.minNightGap} min={3} max={14} onCommit={v => patchRules(() => ({ minNightGap: v ?? 5 }))} />
+              <NumberInput aria-label="Distanza minima fra due notti, in giorni" value={rules.minNightGap} min={3} max={14} onCommit={v => patchRules(() => ({ minNightGap: v ?? 5 }))} />
             </div>
-            <div className="row wrap">
-              <div className="col" style={{ gap: 0, minWidth: 260 }}>
+            <div className="setting">
+              <div className="col" style={{ gap: 0 }}>
                 <span className="label">Massimo giorni lavorativi di fila</span>
                 <span className="hint">Oltre questo numero compare un avviso. 0 = non controllare.</span>
               </div>
-              <NumberInput value={rules.maxConsecutiveDays} min={0} max={30} onCommit={v => patchRules(() => ({ maxConsecutiveDays: v ?? 0 }))} />
+              <NumberInput aria-label="Massimo giorni lavorativi di fila" value={rules.maxConsecutiveDays} min={0} max={30} onCommit={v => patchRules(() => ({ maxConsecutiveDays: v ?? 0 }))} />
             </div>
           </div>
         </section>
@@ -104,19 +104,21 @@ export function RulesPage() {
           <div className="card-head">
             <h2>Ore settimanali</h2>
             <div className="spacer" />
-            <Switch checked={rules.hours.enabled} onChange={enabled => patchRules(r => ({ hours: { ...r.hours, enabled } }))} />
+            <Switch aria-label="Ore settimanali" checked={rules.hours.enabled} onChange={enabled => patchRules(r => ({ hours: { ...r.hours, enabled } }))} />
             <p className="hint">Forbice contrattuale per settimana. Il minimo guida la distribuzione; i singoli medici possono avere ore proprie (part-time).</p>
           </div>
           {rules.hours.enabled && (
             <div className="card-body col" style={{ gap: 14 }}>
-              <div className="row">
-                <span className="label" style={{ minWidth: 180 }}>Ore per settimana</span>
-                <NumberInput value={rules.hours.min} min={0} max={80} onCommit={v => patchRules(r => ({ hours: { ...r.hours, min: v ?? 0 } }))} />
-                <span className="muted">–</span>
-                <NumberInput value={rules.hours.max} min={0} max={80} onCommit={v => patchRules(r => ({ hours: { ...r.hours, max: v ?? 0 } }))} />
+              <div className="setting">
+                <span className="label">Ore per settimana</span>
+                <div className="row">
+                  <NumberInput aria-label="Ore minime per settimana" value={rules.hours.min} min={0} max={80} onCommit={v => patchRules(r => ({ hours: { ...r.hours, min: v ?? 0 } }))} />
+                  <span className="muted">–</span>
+                  <NumberInput aria-label="Ore massime per settimana" value={rules.hours.max} min={0} max={80} onCommit={v => patchRules(r => ({ hours: { ...r.hours, max: v ?? 0 } }))} />
+                </div>
               </div>
-              <div className="row wrap">
-                <span className="label" style={{ minWidth: 180 }}>Il massimo</span>
+              <div className="setting">
+                <span className="label">Il massimo</span>
                 <Seg value={rules.hours.enforcement} onChange={enforcement => patchRules(r => ({ hours: { ...r.hours, enforcement } }))}
                   options={[{ value: 'balance', label: 'Si può superare e recuperare' }, { value: 'cap', label: 'Non si supera mai' }]} />
               </div>
@@ -130,17 +132,19 @@ export function RulesPage() {
         <section className="card">
           <div className="card-head"><h2>Festivi</h2><p className="hint">I festivi nazionali sono automatici e usano la colonna “Festivo” della copertura. Si possono aggiungere o togliere giorni mese per mese dalla pagina Ferie e desiderate.</p></div>
           <div className="card-body col" style={{ gap: 14 }}>
-            <div className="row wrap">
-              <span className="label" style={{ minWidth: 180 }}>Santo patrono</span>
-              <select className="select" value={pd ?? ''} onChange={e => patchRules(() => ({ patronDay: e.target.value && pm ? `${pm || '01'}-${e.target.value}` : e.target.value ? `01-${e.target.value}` : null }))}>
-                <option value="">—</option>
-                {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map(d => <option key={d} value={d}>{Number(d)}</option>)}
-              </select>
-              <select className="select" value={pm ?? ''} onChange={e => patchRules(() => ({ patronDay: e.target.value ? `${e.target.value}-${pd || '01'}` : null }))}>
-                <option value="">—</option>
-                {MONTH_NAMES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
-              </select>
-              {rules.patronDay && <button className="btn sm ghost" onClick={() => patchRules(() => ({ patronDay: null }))}>Togli</button>}
+            <div className="setting">
+              <span className="label">Santo patrono</span>
+              <div className="row wrap">
+                <select className="select" aria-label="Giorno del santo patrono" value={pd ?? ''} onChange={e => patchRules(() => ({ patronDay: e.target.value && pm ? `${pm || '01'}-${e.target.value}` : e.target.value ? `01-${e.target.value}` : null }))}>
+                  <option value="">—</option>
+                  {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0')).map(d => <option key={d} value={d}>{Number(d)}</option>)}
+                </select>
+                <select className="select" aria-label="Mese del santo patrono" value={pm ?? ''} onChange={e => patchRules(() => ({ patronDay: e.target.value ? `${e.target.value}-${pd || '01'}` : null }))}>
+                  <option value="">—</option>
+                  {MONTH_NAMES.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
+                </select>
+                {rules.patronDay && <button className="btn sm ghost" onClick={() => patchRules(() => ({ patronDay: null }))}>Togli</button>}
+              </div>
             </div>
             <div className="row wrap" style={{ gap: 6 }}>
               {holidays.map(([date, name]) => <span key={date} className="badge" title={name}>{formatDay(date)} · {name}</span>)}
@@ -174,7 +178,7 @@ function RotationCard() {
     if (st.kind === 'smonto') return { text: 'Smonto', color: null };
     if (st.kind === 'riposo') return { text: 'Riposo', color: null };
     const s = config.shiftTypes.find(x => x.id === st.shiftId);
-    return { text: s?.name ?? '?', color: s?.color ?? '#999' };
+    return { text: s?.name ?? '?', color: s?.color ?? '#999999' };
   };
 
   return (
@@ -186,16 +190,18 @@ function RotationCard() {
         <p className="hint">Uno schema è la sequenza di giornate che i medici cercano di seguire (es. Pomeriggio → Lunga → Notte → Smonto → Riposo), valida su tutte le aree. La posizione di ciascuno deriva dall’ultimo turno svolto, quindi la rotazione si riallinea da sola.</p>
       </div>
       <div className="card-body col" style={{ gap: 14 }}>
-        <div className="row wrap">
-          <span className="label" style={{ minWidth: 180 }}>Schema attivo</span>
-          <select className="select" value={rules.rotation.schemeId ?? ''} onChange={e => patchRules(r => ({ rotation: { ...r.rotation, schemeId: e.target.value || null } }))}>
-            <option value="">Nessuna rotazione</option>
-            {rules.schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          {rules.rotation.schemeId && (
-            <Seg value={rules.rotation.strength} onChange={strength => patchRules(r => ({ rotation: { ...r.rotation, strength } }))}
-              options={[{ value: 'preference', label: 'Da seguire', title: 'Preferenza: non lascia buchi per rispettarla' }, { value: 'binding', label: 'Vincolante', title: 'Niente turni nei giorni di smonto e riposo dello schema' }]} />
-          )}
+        <div className="setting">
+          <span className="label">Schema attivo</span>
+          <div className="row wrap">
+            <select className="select" aria-label="Schema attivo" value={rules.rotation.schemeId ?? ''} onChange={e => patchRules(r => ({ rotation: { ...r.rotation, schemeId: e.target.value || null } }))}>
+              <option value="">Nessuna rotazione</option>
+              {rules.schemes.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            {rules.rotation.schemeId && (
+              <Seg value={rules.rotation.strength} onChange={strength => patchRules(r => ({ rotation: { ...r.rotation, strength } }))}
+                options={[{ value: 'preference', label: 'Da seguire', title: 'Preferenza: non lascia buchi per rispettarla' }, { value: 'binding', label: 'Vincolante', title: 'Niente turni nei giorni di smonto e riposo dello schema' }]} />
+            )}
+          </div>
         </div>
         {rules.schemes.map(s => (
           <div key={s.id} className="card" style={{ padding: 12, boxShadow: 'none' }}>
@@ -214,7 +220,7 @@ function RotationCard() {
                     {i > 0 && <span className="arrow">→</span>}
                     <span className={`step-chip ${l.color ? '' : 'off'}`} style={l.color ? { background: l.color, color: textOn(l.color) } : undefined}>
                       {l.text}
-                      {editing === s.id && <button aria-label="Togli passo" onClick={() => patchScheme(s.id, { steps: s.steps.filter((_, j) => j !== i) })}>×</button>}
+                      {editing === s.id && <button aria-label="Togli passo" onClick={() => patchScheme(s.id, { steps: s.steps.filter((_, j) => j !== i) })}><IconX size={12} /></button>}
                     </span>
                   </span>
                 );

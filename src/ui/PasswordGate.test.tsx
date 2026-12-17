@@ -187,7 +187,7 @@ describe('ricorda la password', () => {
   });
 });
 
-describe('riquadro Accesso in Impostazioni', () => {
+describe('riquadro Accesso in Servizi e backup', () => {
   it('non compare se il blocco non e attivo', async () => {
     const { PasswordAccessSettings } = await importGate();
     const { container } = render(<PasswordAccessSettings />);

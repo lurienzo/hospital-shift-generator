@@ -112,7 +112,7 @@ function ServiceSwitcher({ onManage }: { onManage: () => void }) {
         onClick={e => setAnchor(e.currentTarget.getBoundingClientRect())}>
         <span className="col grow" style={{ gap: 0, alignItems: 'flex-start', minWidth: 0 }}>
           <span className="tiny muted">{active ? SERVICE_KIND_LABELS[active.kind] : ''}</span>
-          <span style={{ fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{active?.name}</span>
+          <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{active?.name}</span>
         </span>
         <IconChevronDown size={16} />
       </button>

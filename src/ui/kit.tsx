@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useToasts } from '../store/store';
+import { textOn } from './color';
 import { IconX } from './icons';
 
 export function Modal({ title, subtitle, children, footer, onClose, wide }: {
@@ -15,7 +16,7 @@ export function Modal({ title, subtitle, children, footer, onClose, wide }: {
   }, [onClose]);
   return createPortal(
     <div className="modal-scrim" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true">
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}>
         <div className="modal-head">
           <div className="grow">
             <h2>{title}</h2>
@@ -61,14 +62,14 @@ export function Popover({ anchor, onClose, children }: { anchor: DOMRect; onClos
   );
 }
 
-export function Switch({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; hint?: ReactNode }) {
+export function Switch({ checked, onChange, label, hint, ...rest }: { checked: boolean; onChange: (v: boolean) => void; label?: ReactNode; hint?: ReactNode; 'aria-label'?: string }) {
   return (
     <label className="switch">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <input {...rest} type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
       <span className="track" />
       {(label || hint) && (
         <span className="col" style={{ gap: 1 }}>
-          {label && <span style={{ fontWeight: 560 }}>{label}</span>}
+          {label && <span style={{ fontWeight: 600 }}>{label}</span>}
           {hint && <span className="hint">{hint}</span>}
         </span>
       )}
@@ -92,7 +93,7 @@ export function Seg<T extends string | number>({ value, options, onChange, small
 export function ColorInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <label className="color-swatch" style={{ background: value }} title="Cambia colore">
-      <input type="color" value={value} onChange={e => onChange(e.target.value)} />
+      <input type="color" aria-label="Cambia colore" value={value} onChange={e => onChange(e.target.value)} />
     </label>
   );
 }
@@ -112,11 +113,11 @@ export function TextInput({ value, onCommit, className = 'input', placeholder, .
   );
 }
 
-export function NumberInput({ value, onCommit, min, max, step = 1, className = 'input num', placeholder }: {
-  value: number | null; onCommit: (v: number | null) => void; min?: number; max?: number; step?: number; className?: string; placeholder?: string;
+export function NumberInput({ value, onCommit, min, max, step = 1, className = 'input num', placeholder, ...rest }: {
+  value: number | null; onCommit: (v: number | null) => void; min?: number; max?: number; step?: number; className?: string; placeholder?: string; 'aria-label'?: string;
 }) {
   return (
-    <TextInput className={className} type="number" placeholder={placeholder} value={value === null ? '' : String(value)}
+    <TextInput {...rest} className={className} type="number" placeholder={placeholder} value={value === null ? '' : String(value)}
       onCommit={v => {
         if (v.trim() === '') return onCommit(null);
         let n = Number(v);
@@ -151,5 +152,5 @@ export function Confirm({ title, message, confirmLabel = 'Conferma', danger, onC
 }
 
 export function CodeTag({ color, children }: { color: string; children: ReactNode }) {
-  return <span className="code-tag" style={{ background: color }}>{children}</span>;
+  return <span className="code-tag" style={{ background: color, color: textOn(color) }}>{children}</span>;
 }

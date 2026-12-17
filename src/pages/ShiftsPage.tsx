@@ -6,7 +6,7 @@ import {
 } from '../domain/fasce';
 import { DAY_KEYS, DAY_LABELS, type Area, type CoverageCell, type DayKey, type ServiceConfig, type ShiftType } from '../domain/types';
 import { notify, updateConfig, useStore } from '../store/store';
-import { IconCopy, IconPlus, IconTrash, IconX } from '../ui/icons';
+import { IconChevronDown, IconChevronUp, IconCopy, IconMore, IconPlus, IconTrash, IconX } from '../ui/icons';
 import { ColorInput, Popover, TextInput } from '../ui/kit';
 import { textOn } from '../ui/color';
 import { useConfirm } from '../ui/useConfirm';
@@ -72,7 +72,7 @@ export function ShiftsPage() {
                   <button title="Elimina" aria-label={`Elimina ${s.name}`} onClick={() => confirm({
                     title: `Eliminare ${s.name}?`, message: 'Viene tolto anche dalle rotazioni e dalle regole dei medici.', confirmLabel: 'Elimina', danger: true,
                     onConfirm: () => updateConfig(c => deleteShift(c, s.id)),
-                  })}>×</button>
+                  })}><IconX size={12} /></button>
                 </span>
               ))}
             </div>
@@ -164,7 +164,7 @@ function AreaCard({ config, area, confirm, onMove, first, last }: {
     <section className="card">
       <div className="card-head">
         <ColorInput value={area.color} onChange={color => patch({ color })} />
-        <TextInput value={area.name} onCommit={name => name.trim() && patch({ name: name.trim() })} style={{ fontWeight: 650, width: 240 }} aria-label="Nome area" />
+        <TextInput value={area.name} onCommit={name => name.trim() && patch({ name: name.trim() })} style={{ fontWeight: 700, width: 240 }} aria-label="Nome area" />
         <span className="badge">{total} turni/settimana</span>
         <div className="spacer" />
         <button className="btn sm ghost" onClick={duplicate} title="Crea un’altra area con le stesse fasce"><IconCopy size={16} /> Duplica</button>
@@ -173,8 +173,8 @@ function AreaCard({ config, area, confirm, onMove, first, last }: {
           onConfirm: () => updateConfig(c => deleteArea(c, area.id)),
         })}><IconTrash size={16} /> Elimina</button>
         <div className="row" style={{ gap: 2 }}>
-          <button className="btn ghost sm icon" disabled={first} onClick={() => onMove(-1)} aria-label="Sposta l’area su" title="Sposta su: l’ordine delle aree è quello delle colonne del calendario">↑</button>
-          <button className="btn ghost sm icon" disabled={last} onClick={() => onMove(1)} aria-label="Sposta l’area giù" title="Sposta giù">↓</button>
+          <button className="btn ghost sm icon" disabled={first} onClick={() => onMove(-1)} aria-label="Sposta l’area su" title="Sposta su: l’ordine delle aree è quello delle colonne del calendario"><IconChevronUp size={16} /></button>
+          <button className="btn ghost sm icon" disabled={last} onClick={() => onMove(1)} aria-label="Sposta l’area giù" title="Sposta giù"><IconChevronDown size={16} /></button>
         </div>
       </div>
 
@@ -246,7 +246,7 @@ function AreaCard({ config, area, confirm, onMove, first, last }: {
                     <td className="sticky-actions">
                       <div className="row" style={{ gap: 2 }}>
                         <button className="btn ghost sm icon" title="Altre opzioni: riempi i giorni, opzionale, diurnismo, sposta" aria-label={`Opzioni di ${s.name}`}
-                          onClick={e => setMenu({ shiftId: s.id, anchor: e.currentTarget.getBoundingClientRect() })}>⋯</button>
+                          onClick={e => setMenu({ shiftId: s.id, anchor: e.currentTarget.getBoundingClientRect() })}><IconMore size={16} /></button>
                         <button className="btn ghost sm icon danger" title="Togli questa fascia dall’area" aria-label={`Togli ${s.name}`} onClick={() => remove(s)}><IconX size={16} /></button>
                       </div>
                     </td>

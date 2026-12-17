@@ -7,14 +7,16 @@ import {
   addVersion, deleteVersion, dropMonthConfig, duplicateVersion, renameVersion, restoreAllIssues, setActiveVersion, setIssueIgnored, updateVersion, useMonthView, type MonthView,
 } from '../store/month';
 import { notify, setOpenVersion, setUi, useStore, type Page } from '../store/store';
-import { IconCheck, IconChevronDown, IconCopy, IconDownload, IconPrinter, IconRefresh, IconSparkle, IconStar, IconTrash } from '../ui/icons';
-import { Modal, Popover, Seg } from '../ui/kit';
+import { IconCalendar, IconCheck, IconChevronDown, IconCopy, IconDownload, IconLock, IconPrinter, IconRefresh, IconStar, IconTrash } from '../ui/icons';
+import { CodeTag, Modal, Popover, Seg } from '../ui/kit';
 import { useConfirm } from '../ui/useConfirm';
 import { Topbar } from '../ui/Topbar';
 import { AreaGrid, DoctorGrid } from './calendar/Grids';
 import { hasCustomWidths, resetColWidths } from './calendar/colWidths';
 import { clearUnlocked, unlockAll } from './calendar/ops';
 import { PrintSheet } from './calendar/PrintSheet';
+
+const scrollBehavior = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
 export function CalendarPage() {
   const view = useMonthView();
@@ -64,7 +66,7 @@ export function CalendarPage() {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(`[data-day="${i.date}"]`);
         if (!el) return;
-        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: scrollBehavior() });
         const row = el.closest('tr') ?? el;
         row.classList.add('flash-row');
         setTimeout(() => row.classList.remove('flash-row'), 2400);
@@ -74,7 +76,7 @@ export function CalendarPage() {
     if (calendarView !== 'doctor') setUi({ calendarView: 'doctor' });
     const key = `${i.doctorId}|${i.date}`;
     setHighlight(key);
-    requestAnimationFrame(() => document.querySelector(`[data-cell="${key}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() => document.querySelector(`[data-cell="${key}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: scrollBehavior() }));
     setTimeout(() => setHighlight(h => (h === key ? null : h)), 2600);
   };
 
@@ -92,7 +94,7 @@ export function CalendarPage() {
         {ready && (
           <div className="btn-group">
             <button className="btn primary" disabled={!!gen} onClick={() => generateNow('new')} title="Generazione accurata (circa 10 secondi)">
-              <IconSparkle size={16} /> {gen ? 'Genero…' : view.version ? 'Nuova proposta' : 'Genera turni'}
+              {gen ? 'Genero…' : view.version ? 'Nuova proposta' : 'Genera turni'}
             </button>
             <button className="btn primary icon" disabled={!!gen} aria-label="Opzioni di generazione" onClick={e => setGenAnchor(e.currentTarget.getBoundingClientRect())}><IconChevronDown size={16} /></button>
           </div>
@@ -108,12 +110,12 @@ export function CalendarPage() {
         {ready && <CapacityNotice view={view} />}
         {!ready ? <Onboarding /> : !view.version ? (
           <div className="card empty">
-            <IconSparkle size={30} />
+            <IconCalendar size={30} />
             <h2>Nessun calendario per questo mese</h2>
             <p>Controlla prima ferie e desiderate, poi genera i turni. Potrai modificarli a mano, confrontare più proposte e scegliere quella definitiva.</p>
             <div className="row">
               <button className="btn" onClick={() => setUi({ page: 'requests' })}>Ferie e desiderate</button>
-              <button className="btn primary lg" disabled={!!gen} onClick={() => generateNow('new')}><IconSparkle size={16} /> {gen ? 'Genero…' : 'Genera turni'}</button>
+              <button className="btn primary lg" disabled={!!gen} onClick={() => generateNow('new')}>{gen ? 'Genero…' : 'Genera turni'}</button>
             </div>
             <button className="btn ghost sm" onClick={() => addVersion(view.key, [], 'Versione 1')}>oppure inizia vuoto e compila a mano</button>
           </div>
@@ -149,8 +151,8 @@ export function CalendarPage() {
       {genAnchor && (
         <Popover anchor={genAnchor} onClose={() => setGenAnchor(null)}>
           <div className="pop-label">Nuova proposta</div>
-          <button className="pop-item" onClick={() => generateNow('new', ACCURATE_MS)}><IconSparkle size={16} /> Accurata <span className="why">~10 s, consigliata</span></button>
-          <button className="pop-item" onClick={() => generateNow('new', QUICK_MS)}><IconSparkle size={16} /> Rapida <span className="why">~3 s, per una prova veloce</span></button>
+          <button className="pop-item" onClick={() => generateNow('new', ACCURATE_MS)}>Accurata <span className="why">~10 s, consigliata</span></button>
+          <button className="pop-item" onClick={() => generateNow('new', QUICK_MS)}>Rapida <span className="why">~3 s, per una prova veloce</span></button>
           {view.version && (
             <>
               <div className="pop-sep" />
@@ -186,10 +188,7 @@ function GenerationProgress({ gen }: { gen: { progress: number; start: number; t
     <div className="modal-scrim gen-scrim" role="alertdialog" aria-live="polite" aria-label="Generazione in corso">
       <div className="modal gen-card">
         <div className="modal-body" style={{ gap: 12, padding: 22 }}>
-          <div className="row">
-            <IconSparkle size={18} />
-            <h2>Genero i turni · modalità {gen.mode}</h2>
-          </div>
+          <h2>Genero i turni · modalità {gen.mode}</h2>
           <div className="gen-bar"><div style={{ width: `${Math.round(p * 100)}%` }} /></div>
           <div className="row small">
             <span className="muted">{phase}</span>
@@ -245,7 +244,7 @@ function VersionBar({ view }: { view: MonthView }) {
         </button>
       ))}
       {data.activeVersionId === view.version?.id
-        ? <span className="hint" style={{ marginLeft: 6 }}>★ definitiva: conta per l’equità dei mesi successivi</span>
+        ? <span className="hint" style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}><IconStar size={12} />definitiva: conta per l’equità dei mesi successivi</span>
         : <button className="btn sm" onClick={() => { setActiveVersion(key, view.version!.id); notify('Versione resa definitiva'); }}><IconStar size={14} /> Rendi definitiva</button>}
 
       {menu && target && (
@@ -265,7 +264,7 @@ function VersionBar({ view }: { view: MonthView }) {
           <button className="btn" onClick={() => setRename(null)}>Annulla</button>
           <button className="btn primary" onClick={() => { renameVersion(key, rename.id, rename.name.trim() || 'Versione'); setRename(null); }}>Salva</button>
         </>}>
-          <input className="input" autoFocus value={rename.name} onChange={e => setRename({ ...rename, name: e.target.value })}
+          <input className="input" aria-label="Nome della versione" autoFocus value={rename.name} onChange={e => setRename({ ...rename, name: e.target.value })}
             onKeyDown={e => { if (e.key === 'Enter') { renameVersion(key, rename.id, rename.name.trim() || 'Versione'); setRename(null); } }} />
         </Modal>
       )}
@@ -283,7 +282,7 @@ function Summary({ view }: { view: MonthView }) {
   const desReq = doctors.reduce((s, d) => s + Object.values(requests[d.id] ?? {}).filter(c => c === 'D').length, 0);
   const desViol = countDays(a.issues, 'desiderata');
   const errors = a.issues.filter(i => i.severity === 'error' && i.kind !== 'uncovered-critical').length;
-  const scroll = () => document.getElementById('issues')?.scrollIntoView({ behavior: 'smooth' });
+  const scroll = () => document.getElementById('issues')?.scrollIntoView({ behavior: scrollBehavior() });
   return (
     <div className="stat-row">
       <div className={`stat ${missing === 0 ? 'good' : a.counts.uncoveredCritical ? 'bad' : 'warn'}`}>
@@ -310,13 +309,14 @@ function Legend({ view }: { view: MonthView }) {
   const ctx = view.ctx!;
   return (
     <div className="legend">
-      {ctx.config.shiftTypes.map(s => <span key={s.id}><span className="code-tag" style={{ background: s.color }}>{s.code}</span>{s.name}</span>)}
+      {ctx.config.shiftTypes.map(s => <span key={s.id}><CodeTag color={s.color}>{s.code}</CodeTag>{s.name}</span>)}
       <span><span className="mark">s</span>smonto</span>
       <span><span className="mark">r</span>riposo</span>
       <span><span className="tone-dot warning" />riposo saltato / altri avvisi</span>
       <span><span className="tone-dot desire" />desiderata non rispettata</span>
       <span><span className="tone-dot error" />vincolo violato</span>
-      <span className="kbd-hint">Clicca una casella per vedere e modificare · trascina un turno su un altro per scambiarli · 🔒 = fissato (rigenerando non cambia)</span>
+      <span><IconLock size={12} />fissato: rigenerando non cambia</span>
+      <span className="kbd-hint">Clicca una casella per vedere e modificare · trascina un turno su un altro per scambiarli</span>
     </div>
   );
 }
@@ -383,10 +383,10 @@ function IssuesPanel({ view, onFocus }: { view: MonthView; onFocus: (i: Issue) =
                     {isOpen && items.map((i, n) => (
                       <div key={n} className="issue" onClick={() => onFocus(i)}>
                         <span className={`dot ${issueTone(i)}`} />
-                        <span className="grow">
+                        <button type="button" className="grow link-row">
                           {i.doctorId && <b>{ctx.doctorById.get(i.doctorId)?.name ?? 'Medico'} · </b>}
                           {i.message}
-                        </span>
+                        </button>
                         {i.severity !== 'info' && (
                           <button className="btn sm ghost ignore-btn" onClick={e => { e.stopPropagation(); ignore(i); }}
                             title={i.severity === 'error' ? 'Ignora questo errore (chiede conferma)' : 'Ignora questo avviso'}>Ignora</button>
@@ -438,7 +438,7 @@ function CriticalBanner({ view }: { view: MonthView }) {
   const crit = a.counts.uncoveredCritical;
   const normal = a.counts.uncovered;
   if (crit === 0 && normal === 0) return null;
-  const go = () => document.getElementById('issues')?.scrollIntoView({ behavior: 'smooth' });
+  const go = () => document.getElementById('issues')?.scrollIntoView({ behavior: scrollBehavior() });
   return (
     <button className={`alert-banner no-print ${crit ? 'crit' : ''}`} onClick={go}>
       <span className="big">{crit ? '‼' : '!'}</span>

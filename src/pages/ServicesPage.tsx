@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { EXAMPLE_DOCTORS, makeDoctor, nextColor, SERVICE_KIND_LABELS } from '../domain/defaults';
-import { monthKey } from '../domain/dates';
+import { monthKey, plural } from '../domain/dates';
 import type { ServiceKind } from '../domain/types';
 import { downloadJson } from '../io/excel';
 import {
@@ -86,7 +86,7 @@ export function ServicesPage() {
     try {
       const data = JSON.parse(await file.text()) as Backup;
       const n = importBackup(data);
-      notify(`Importati ${n} servizi dal backup`);
+      notify(`${plural(n, 'servizio importato', 'servizi importati')} dal backup`);
     } catch (e) {
       notify(e instanceof Error ? e.message : 'File non valido', 'error');
     }

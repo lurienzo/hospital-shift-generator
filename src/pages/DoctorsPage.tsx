@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WEEKDAY_SHORT, monthKey } from '../domain/dates';
+import { WEEKDAY_SHORT, monthKey, plural } from '../domain/dates';
 import { makeDoctor, nextColor } from '../domain/defaults';
 import type { Doctor, RuleLevel, ServiceConfig, WeekdayRule } from '../domain/types';
 import { notify, updateConfig, useStore } from '../store/store';
@@ -50,8 +50,8 @@ function doctorBadges(d: Doctor, config: ServiceConfig): { text: string; tone?: 
   if (d.excludedAreaIds.length) out.push({ text: `Esclude: ${d.excludedAreaIds.map(id => config.areas.find(a => a.id === id)?.name).filter(Boolean).join(', ')}` });
   const never = d.weekdayRules.filter(r => r.level === 'never').length;
   const avoid = d.weekdayRules.filter(r => r.level === 'avoid').length;
-  if (never) out.push({ text: `${never} divieti`, tone: 'bad' });
-  if (avoid) out.push({ text: `${avoid} preferenze` });
+  if (never) out.push({ text: plural(never, 'divieto', 'divieti'), tone: 'bad' });
+  if (avoid) out.push({ text: plural(avoid, 'preferenza', 'preferenze') });
   if (d.hours) out.push({ text: `${d.hours.min}–${d.hours.max}h/sett`, tone: 'info' });
   if (!d.inRotation && config.rules.rotation.schemeId) out.push({ text: 'Fuori rotazione' });
   return out;
@@ -86,7 +86,7 @@ export function DoctorsPage() {
       </Topbar>
       <div className="content narrow">
         <div className="card card-body row wrap">
-          <input className="input grow" style={{ minWidth: 220 }} placeholder="Nome del medico (es. Dott. Rossi)" value={name}
+          <input className="input grow" aria-label="Nome del medico" style={{ minWidth: 220 }} placeholder="Nome del medico (es. Dott. Rossi)" value={name}
             onChange={e => setName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && name.trim()) { addDoctors([name]); setName(''); } }} />
           <button className="btn primary" disabled={!name.trim()} onClick={() => { addDoctors([name]); setName(''); }}><IconPlus size={16} /> Aggiungi</button>
@@ -96,7 +96,7 @@ export function DoctorsPage() {
           <div className="card empty"><h2>Nessun medico</h2><p>Aggiungili uno per uno o incolla un elenco di nomi da Excel.</p></div>
         ) : (
           <section className="card">
-            <div className="card-head"><h2>{active.length} medici attivi</h2><p className="hint">Clicca un medico per impostare esclusioni, giorni da evitare, ore e notti.</p></div>
+            <div className="card-head"><h2>{plural(active.length, 'medico attivo', 'medici attivi')}</h2><p className="hint">Clicca un medico per impostare esclusioni, giorni da evitare, ore e notti.</p></div>
             <DoctorTable doctors={[...active, ...inactive]} config={config} onEdit={setEditing} />
           </section>
         )}
@@ -107,9 +107,9 @@ export function DoctorsPage() {
         <Modal title="Incolla elenco di medici" subtitle="Un nome per riga, oppure separati da virgola o punto e virgola; anche copiato da una colonna di Excel. I nomi già presenti vengono saltati." onClose={() => setBulk(null)}
           footer={<>
             <button className="btn" onClick={() => setBulk(null)}>Annulla</button>
-            <button className="btn primary" onClick={() => { const names = bulk.split(/[\n\t;,]/).map(s => s.trim()).filter(Boolean); addDoctors(names); notify(`${names.length} nomi elaborati`); setBulk(null); }}>Aggiungi</button>
+            <button className="btn primary" onClick={() => { const names = bulk.split(/[\n\t;,]/).map(s => s.trim()).filter(Boolean); addDoctors(names); notify(plural(names.length, 'nome elaborato', 'nomi elaborati')); setBulk(null); }}>Aggiungi</button>
           </>}>
-          <textarea className="textarea" rows={10} value={bulk} onChange={e => setBulk(e.target.value)} placeholder={'Dott. Rossi\nDott.ssa Bianchi\n...'} autoFocus />
+          <textarea className="textarea" aria-label="Elenco di medici" rows={10} value={bulk} onChange={e => setBulk(e.target.value)} placeholder={'Dott. Rossi\nDott.ssa Bianchi\n...'} autoFocus />
         </Modal>
       )}
       {clearNode}
@@ -125,7 +125,7 @@ function DoctorTable({ doctors, config, onEdit }: { doctors: Doctor[]; config: S
           {doctors.map(d => (
             <tr key={d.id} className="clickable" onClick={() => onEdit(d.id)} style={{ opacity: d.active ? 1 : 0.55 }}>
               <td style={{ width: 36 }}><span className="color-dot" style={{ background: d.color, width: 14, height: 14 }} /></td>
-              <td style={{ fontWeight: 600 }}>{d.name}</td>
+              <td><button type="button" className="link-row" style={{ fontWeight: 600 }}>{d.name}</button></td>
               <td>
                 <div className="row wrap" style={{ gap: 4 }}>
                   {doctorBadges(d, config).map((b, i) => <span key={i} className={`badge ${b.tone ?? ''}`}>{b.text}</span>)}
@@ -156,7 +156,7 @@ function DoctorEditor({ doctor: d, config, onClose }: { doctor: Doctor; config: 
   };
 
   return (
-    <Modal wide title={<div className="row"><ColorInput value={d.color} onChange={color => patch({ color })} /><TextInput value={d.name} onCommit={name => name.trim() && patch({ name: name.trim() })} style={{ fontWeight: 650, fontSize: 16, width: 280 }} aria-label="Nome" /></div>}
+    <Modal wide title={<div className="row"><ColorInput value={d.color} onChange={color => patch({ color })} /><TextInput value={d.name} onCommit={name => name.trim() && patch({ name: name.trim() })} style={{ fontWeight: 700, fontSize: 16, width: 280 }} aria-label="Nome" /></div>}
       onClose={onClose}
       footer={<>
         <button className="btn danger" onClick={() => confirm({
@@ -173,7 +173,7 @@ function DoctorEditor({ doctor: d, config, onClose }: { doctor: Doctor; config: 
         {config.rules.rotation.schemeId && <Switch checked={d.inRotation} onChange={inRotation => patch({ inRotation })} label="Segue la rotazione" hint="Chi non fa uno dei turni dello schema ne resta comunque fuori." />}
         <div className="field">
           <label>In servizio dal</label>
-          <input className="input" type="month" value={d.since} onChange={e => patch({ since: e.target.value })} style={{ width: 170 }} />
+          <input className="input" aria-label="In servizio dal" type="month" value={d.since} onChange={e => patch({ since: e.target.value })} style={{ width: 170 }} />
         </div>
       </div>
 
@@ -227,21 +227,21 @@ function DoctorEditor({ doctor: d, config, onClose }: { doctor: Doctor; config: 
       <div className="form-grid">
         <div className="field">
           <label>Massimo notti al mese</label>
-          <NumberInput className="input" value={d.maxNights} min={0} max={31} placeholder="nessun limite" onCommit={maxNights => patch({ maxNights })} />
+          <NumberInput className="input" aria-label="Massimo notti al mese" value={d.maxNights} min={0} max={31} placeholder="nessun limite" onCommit={maxNights => patch({ maxNights })} />
           <span className="hint">Non vincolante: se superato compare un avviso.</span>
         </div>
         <div className="field">
           <label>Ore settimanali proprie</label>
           <div className="row">
-            <NumberInput value={d.hours?.min ?? null} min={0} max={80} placeholder="min" onCommit={min => patch({ hours: min === null ? null : { min, max: Math.max(min, d.hours?.max ?? config.rules.hours.max) } })} />
+            <NumberInput aria-label="Ore settimanali minime" value={d.hours?.min ?? null} min={0} max={80} placeholder="min" onCommit={min => patch({ hours: min === null ? null : { min, max: Math.max(min, d.hours?.max ?? config.rules.hours.max) } })} />
             <span className="muted">–</span>
-            <NumberInput value={d.hours?.max ?? null} min={0} max={80} placeholder="max" onCommit={max => patch({ hours: max === null ? null : { min: Math.min(max, d.hours?.min ?? config.rules.hours.min), max } })} />
+            <NumberInput aria-label="Ore settimanali massime" value={d.hours?.max ?? null} min={0} max={80} placeholder="max" onCommit={max => patch({ hours: max === null ? null : { min: Math.min(max, d.hours?.min ?? config.rules.hours.min), max } })} />
           </div>
           <span className="hint">Vuoto = come il servizio ({config.rules.hours.min}–{config.rules.hours.max}h). Il part-time riduce in proporzione anche la quota di notti e weekend.</span>
         </div>
         <div className="field" style={{ gridColumn: 'span 2' }}>
           <label>Note</label>
-          <TextInput value={d.note} onCommit={note => patch({ note })} placeholder="es. specializzando, reperibile solo il martedì…" />
+          <TextInput aria-label="Note" value={d.note} onCommit={note => patch({ note })} placeholder="es. specializzando, reperibile solo il martedì…" />
         </div>
       </div>
       {confirmNode}

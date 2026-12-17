@@ -94,7 +94,7 @@ export function DoctorDayPopover({ view, doctor, date, anchor, onClose }: {
         const s = ctx.shifts.get(a.shiftId);
         return (
           <div key={a.id} className="row" style={{ padding: '4px 10px' }}>
-            {s && <CodeTag color={s.color}><span style={{ color: textOn(s.color) }}>{s.code}</span></CodeTag>}
+            {s && <CodeTag color={s.color}>{s.code}</CodeTag>}
             <span className="grow">{s?.name ?? 'Turno sconosciuto'}{multiArea ? ` · ${ctx.areas.get(a.areaId)?.name ?? ''}` : ''}</span>
             <LockButton locked={a.locked} onClick={() => toggleLock(view, a.id)} />
             <button className="btn sm ghost icon danger" title="Togli turno" onClick={() => { removeAssignment(view, a.id); onClose(); }}><IconTrash size={15} /></button>
@@ -162,7 +162,7 @@ export function SlotPopover({ view, slot, current, anchor, onClose, removed }: {
         <div className="issue-box">
           <div className={`issue-line ${critical ? 'error' : 'warning'}`}>
             <IconAlert size={14} />
-            <span><b>{critical ? 'Turno critico scoperto' : 'Turno scoperto'}</b> — {critical ? 'va coperto: scegli un medico qui sotto.' : 'nessun medico disponibile senza violare un vincolo o una desiderata.'}</span>
+            <span className="grow"><b>{critical ? 'Turno critico scoperto' : 'Turno scoperto'}</b> — {critical ? 'va coperto: scegli un medico qui sotto.' : best ? 'scegli un medico qui sotto.' : 'nessun medico disponibile senza violare un vincolo o una desiderata.'}</span>
           </div>
         </div>
       )}

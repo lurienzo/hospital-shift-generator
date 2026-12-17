@@ -10,6 +10,7 @@ import type { Assignment, Doctor } from '../../domain/types';
 import { shortName } from '../../io/excel';
 import type { MonthView } from '../../store/month';
 import { textOn } from '../../ui/color';
+import { IconLock } from '../../ui/icons';
 import { Popover } from '../../ui/kit';
 import { UNIFORM, useColWidths, type ColWidths } from './colWidths';
 import { useStore } from '../../store/store';
@@ -123,10 +124,10 @@ function DoctorDayContent({ ctx, items, req, smonto, riposo, sev }: {
   const ids = sorted.map(a => a.id);
   if (sorted.length > 1 && sameArea) {
     // Lunga nella stessa area: un solo riquadro bicolore.
-    const colors = sorted.map(a => ctx.shifts.get(a.shiftId)?.color ?? '#888');
+    const colors = sorted.map(a => ctx.shifts.get(a.shiftId)?.color ?? '#888888');
     const stops = colors.map((c, i) => `${c} ${(i * 100) / colors.length}% ${((i + 1) * 100) / colors.length}%`).join(', ');
     return (
-      <span {...dragSource(ids)} className={`shift-chip ${sevOf(sorted)}`} style={{ background: `linear-gradient(90deg, ${stops})` }}>
+      <span {...dragSource(ids)} className={`shift-chip ${sevOf(sorted)}`} style={{ background: `linear-gradient(90deg, ${stops})`, color: textOn(...colors) }}>
         {sorted.map(a => ctx.shifts.get(a.shiftId)?.code ?? '?').join('')}
         {sorted.some(a => ambiguous.has(a.shiftId)) && <span className="area">{shortName(ctx.areas.get(sorted[0].areaId)?.name ?? '')}</span>}
         {sorted.some(a => a.locked) && <LockMark />}
@@ -139,7 +140,7 @@ function DoctorDayContent({ ctx, items, req, smonto, riposo, sev }: {
       {sorted.map(a => {
         const sh = ctx.shifts.get(a.shiftId);
         return (
-          <span key={a.id} {...dragSource(ids)} className={`shift-chip ${sorted.length > 1 ? 'half' : ''} ${sevOf([a])}`} style={{ background: sh?.color ?? '#888', color: textOn(sh?.color ?? '#888') }}>
+          <span key={a.id} {...dragSource(ids)} className={`shift-chip ${sorted.length > 1 ? 'half' : ''} ${sevOf([a])}`} style={{ background: sh?.color ?? '#888888', color: textOn(sh?.color ?? '#888888') }}>
             {sh?.code ?? '?'}
             {ambiguous.has(a.shiftId) && <span className="area">{shortName(ctx.areas.get(a.areaId)?.name ?? '')}</span>}
             {a.locked && <LockMark />}
@@ -440,7 +441,8 @@ export const AreaGrid = memo(function AreaGrid({ view, layout, mode = 'area' }: 
                 {tones.includes('err') && <span className="mk err" title="Errore: clicca per vedere il motivo">!</span>}
                 {tones.includes('warn') && <span className="mk warn" title="Avviso (es. riposo saltato)" />}
                 {tones.includes('des') && <span className="mk des" title="Desiderata non rispettata" />}
-                <span className="pill-text">{doc ? surname(doc.name) : '?'}{a.locked ? ' 🔒' : ''}</span>
+                <span className="pill-text">{doc ? surname(doc.name) : '?'}</span>
+                {a.locked && <IconLock size={11} />}
               </span>
             ) : dem?.optional
               ? <span className="hole opt" title="Turno opzionale: può restare vuoto">opzionale</span>

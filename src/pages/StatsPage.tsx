@@ -189,7 +189,7 @@ export function StatsPage() {
           <p className="hint grow">
             {scope === 'month'
               ? `Versione “${view.version?.name ?? '—'}”. Lo scarto (+/−) confronta il fatto con la quota attesa, che tiene conto di ferie, part-time e del pregresso.`
-              : `Tutti i calendari di questo servizio: la versione definitiva (★) di ogni mese, e per il mese aperto la versione che stai guardando. Mesi inclusi: ${monthsLabel || 'nessuno'}.`}
+              : `Tutti i calendari di questo servizio: la versione definitiva di ogni mese, e per il mese aperto la versione che stai guardando. Mesi inclusi: ${monthsLabel || 'nessuno'}.`}
           </p>
           <label className="check small"><input type="checkbox" checked={showDelta} onChange={e => setShowDelta(e.target.checked)} /> Mostra scarto dall’atteso</label>
         </div>
@@ -197,7 +197,7 @@ export function StatsPage() {
         {!anyData ? (
           <div className="card empty">
             <h2>Nessun dato</h2>
-            <p>{scope === 'month' ? 'Genera il calendario di questo mese.' : 'Rendi definitivo (★) almeno un mese dal Calendario.'}</p>
+            <p>{scope === 'month' ? 'Genera il calendario di questo mese.' : 'Rendi definitivo almeno un mese dal Calendario.'}</p>
             <button className="btn" onClick={() => setUi({ page: 'calendar' })}>Vai al calendario</button>
           </div>
         ) : (
@@ -219,7 +219,7 @@ export function StatsPage() {
                 <tbody>
                   {apply(rows, rowValue).map(r => (
                     <tr key={r.doctorId}>
-                      <td><div className="row"><span className="color-dot" style={{ background: r.color }} /><b>{r.name}</b></div></td>
+                      <td style={{ whiteSpace: 'nowrap' }}><div className="row"><span className="color-dot" style={{ background: r.color }} /><b>{r.name}</b></div></td>
                       {COLS.map(c => {
                         const v = r.tally[c.key];
                         const exp = r.expected?.[c.key];
@@ -236,7 +236,7 @@ export function StatsPage() {
                                   </span>
                                 )}
                               </span>
-                              <span className="bar" style={{ width: 70 }}><div style={{ width: `${(v / max(c.key)) * 100}%` }} /></span>
+                              <span className="bar" style={{ width: 60 }}><div style={{ width: `${(v / max(c.key)) * 100}%` }} /></span>
                             </div>
                           </td>
                         );
